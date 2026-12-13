@@ -27,6 +27,7 @@
 #include "RectSelDrawObj.qif"
 #include "SolidColoring.qif"
 #include "ResidRangeSet.qif"
+#include "TopparManager.qif"
 
 module molstr
 {
@@ -49,6 +50,8 @@ module molstr
   ResidIterator uuid 4a1daad1-fd75-494c-885a-11fadfff89b6;
   ChainIterator;
   ResidRangeSet;
+
+  TopparManager;
 
   MolSelection;
   SelCommand uuid 3e6ff992-19dd-4dbe-a746-3b73e150cff4;

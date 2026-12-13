@@ -11,6 +11,7 @@ molstr.cpp
 TraceRenderer.cpp
 MainChainRenderer.cpp
 CaLinkCrit.cpp
+AutoBondCrit.cpp
 ColoringScheme.cpp
 CPKColoring.cpp
 BfacColoring.cpp
@@ -71,6 +72,7 @@ Evaluator.cpp
 # CueMol interface definitions for MCWRAPGEN
 
 SET(MOLSTR_MCWG_QIFS
+TopparManager.qif
 TraceRenderer.qif
 MainChainRenderer.qif
 CPKColoring.qif

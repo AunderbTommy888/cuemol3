@@ -1,0 +1,24 @@
+// -*-Mode: C++;-*-
+//
+// Topology/parameter manager scripting interface
+//
+
+#ifndef TOPPAR_MANAGER_QIF_INCLUDED
+#define TOPPAR_MANAGER_QIF_INCLUDED
+
+#include <qlib/LScrObject.qif>
+
+runtime_class TopparManager
+{
+  client_hdr "TopparManager.hpp";
+  client_name molstr::TopparManager;
+
+  scriptable;
+  singleton;
+
+  /// Read a topology/parameter file (filetype: "xml" or "cns") into the
+  /// dictionaries. Returns false when the file cannot be read.
+  boolean readPrmTop(string fname, string filetype) => readPrmTopScr;
+};
+
+#endif

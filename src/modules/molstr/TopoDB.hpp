@@ -11,6 +11,7 @@
 #include <qlib/MapTable.hpp>
 #include "ResiToppar.hpp"
 #include "ResiPatch.hpp"
+#include "AutoBondCrit.hpp"
 
 namespace molstr {
 
@@ -32,12 +33,17 @@ namespace molstr {
     /// Alias definition table
     AliasTab m_aliasTab;
 
+    /// Distance criteria of the bonds made by distance
+    AutoBondCrit m_autoBondCrit;
+
   public:
     TopoDB() {}
   
     virtual ~TopoDB();
   
     void dump() const;
+
+    AutoBondCrit &getAutoBondCrit() { return m_autoBondCrit; }
 
     //////////////////////////////////////////////
     // Topology dictionary operations

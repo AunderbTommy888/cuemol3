@@ -20,37 +20,6 @@ using namespace molstr;
 TopoBuilder::TopoBuilder(TopoDB *pdic)
      : m_pTopDic(pdic)
 {
-  //
-  // setup autogen matrix
-  //
-
-  // hydrogen molecule
-  m_distmat[0][0] = 0.9;
-
-  // hydrogen covalent bonds
-  m_distmat[1][0] = 1.2;
-  m_distmat[2][0] = 1.4;
-  m_distmat[3][0] = 1.4;
-  m_distmat[0][1] = 1.2;
-  m_distmat[0][2] = 1.4;
-  m_distmat[0][3] = 1.4;
-
-  // light-atom covalent bonds
-  m_distmat[1][1] = 1.6;
-
-  // heavy/light-atom covalent bonds
-  m_distmat[2][1] = 2.3;
-  m_distmat[3][1] = 2.3;
-  m_distmat[1][2] = 2.3;
-  m_distmat[1][3] = 2.3;
-
-  // heavy atom covalent bond
-  // TO DO: check actual observations
-  m_distmat[2][2] = 2.3;
-  m_distmat[3][2] = 2.3;
-  m_distmat[2][3] = 2.3;
-  m_distmat[3][3] = 2.3;
-
   m_nAutogenMode = AUTOGEN_OBJECT;
 }
 
@@ -416,31 +385,6 @@ bool TopoBuilder::appTopo2Resids(MolResiduePtr pRes1, MolResiduePtr pRes2, TopoD
 }
 
 
-/**
-  returns atom class.
-    0 : hydrogen,
-    1 : boron, carbon, nitrogen, oxygen, fluorine
-        (light, nonmetal atoms)
-    2 : Si, P, S, Cl (heavy nonmetal atoms)
-    3 : other heavy atoms
- */
-static
-int getAtomClass(MolAtomPtr pa)
-{
-  if (pa->getElement()==ElemSym::H)
-    return 0;
-  if (ElemSym::B<=pa->getElement() &&
-      pa->getElement()<=ElemSym::F)
-    return 1;
-  if (ElemSym::Si<=pa->getElement() &&
-      pa->getElement()<=ElemSym::Cl)
-    return 2;
-  if (pa->getElement()<=ElemSym::Cl)
-    return -1;
-
-  return 3;
-}
-
 /// auto-generate and apply topology to pRes
 void TopoBuilder::autogen(MolResiduePtr pRes, ResiToppar *pTop, qlib::uid_t uid)
 {
@@ -526,20 +470,12 @@ void TopoBuilder::autogen(MolResiduePtr pRes, ResiToppar *pTop, qlib::uid_t uid)
 
 bool TopoBuilder::chkBondDist(MolAtomPtr pAtom, MolAtomPtr pAtom2)
 {
+  const AutoBondCrit &crit = m_pTopDic->getAutoBondCrit();
+
   double dist = (pAtom->getPos() - pAtom2->getPos()).length();
-  if (dist>m_distmat[3][3])
+  if (dist>crit.maxDist())
     return false; // too far to bond
-  
-  int a1t=getAtomClass(pAtom);
-  if (a1t<0)
-    return false;
-  int a2t=getAtomClass(pAtom2);
-  if (a2t<0)
-    return false;
-  if (dist>=m_distmat[a1t][a2t])
-    return false;
 
-  return true;
+  return crit.check(pAtom->getElement(), pAtom2->getElement(), dist);
 }
-
 
