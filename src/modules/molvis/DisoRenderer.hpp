@@ -7,6 +7,7 @@
 #define MOLVIS_DISORDER_RENDERER_HPP
 
 #include "molvis.hpp"
+#include "CubicSpline.hpp"
 
 #include <modules/molstr/molstr.hpp>
 #include <modules/molstr/MainChainRenderer.hpp>
@@ -130,16 +131,16 @@ namespace molvis {
 
     void rendDiso(DisplayContext *pdl, MolResiduePtr pRes, MolResiduePtr pPrevRes);
 
-    /// Draw the dots from pPrevRes to pRes (both drawn by the target renderer)
-    void rendDots(DisplayContext *pdl, MolResiduePtr pRes, MolResiduePtr pPrevRes);
+    /// Draw the dots from pPrevRes to pRes (both drawn by the target renderer),
+    /// through the points midpts in between
+    void rendDots(DisplayContext *pdl, MolResiduePtr pRes, MolResiduePtr pPrevRes,
+                  const std::vector<Vector4D> &midpts);
 
     MainChainRenderer *getTgtRend();
 
-    void renderBezierDots(DisplayContext *pdl,
-                          const Vector4D &pos1,
-                          const Vector4D &pos2,
-                          const Vector4D &pos3,
-                          const Vector4D &pos4,
+    /// Put the dots along spl at about the interval of dotsep
+    void renderSplineDots(DisplayContext *pdl,
+                          CubicSpline &spl,
                           const ColorPtr &c1,
                           const ColorPtr &c2);
 
