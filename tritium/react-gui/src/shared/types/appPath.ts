@@ -59,4 +59,6 @@ export interface AppPathInfo {
   startupScripts: string[]
   /** The extra style files (`styles/*.xml`), absolute, by file name. */
   dotStyleFiles: string[]
+  /** The extra topology files (`toppar/*.xml`), absolute, by file name. */
+  dotTopparFiles: string[]
 }

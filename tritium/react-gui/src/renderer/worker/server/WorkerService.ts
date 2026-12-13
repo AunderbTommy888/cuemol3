@@ -29,6 +29,7 @@ import {
 import {
     loadUserStyle as loadUserStyleImpl,
     loadDotStyles as loadDotStylesImpl,
+    loadDotToppar as loadDotTopparImpl,
     markBundledStylesReadOnly,
     saveUserStyle as saveUserStyleImpl,
     setViewInputConfigStyle as setViewInputConfigStyleImpl,
@@ -96,6 +97,7 @@ export class WorkerService {
             'initCueMol': this.initCueMol,
             'loadUserStyle': this.loadUserStyle,
             'loadDotStyles': this.loadDotStyles,
+            'loadDotToppar': this.loadDotToppar,
             'saveUserStyle': this.saveUserStyle,
             'setViewInputConfigStyle': this.setViewInputConfigStyle,
             'terminateWorker': this.terminateWorker,
@@ -327,6 +329,11 @@ export class WorkerService {
     /** Load the dot directory's style files (see `workerLifecycle.loadDotStyles`). */
     loadDotStyles(paths: string[]): number {
         return loadDotStylesImpl(this._cm, paths);
+    }
+
+    /** Load the dot directory's topology files (see `workerLifecycle.loadDotToppar`). */
+    loadDotToppar(paths: string[]): number {
+        return loadDotTopparImpl(this._cm, paths);
     }
 
     /** Load the user style set (see `workerLifecycle.loadUserStyle`). */

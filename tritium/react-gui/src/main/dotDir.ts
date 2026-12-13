@@ -38,17 +38,27 @@ export function listStartupScripts(dir: string = getDotDir()): string[] {
   })
 }
 
-/** The extra style files (`styles/*.xml`), as absolute paths by file name; none without the folder. */
-export function listDotStyleFiles(dir: string = getDotDir()): string[] {
-  const styles = path.join(dir, 'styles')
+/** The `*.xml` files of a folder of the dot directory, as absolute paths by file name; none without the folder. */
+function listDotXmlFiles(dir: string, folder: string): string[] {
+  const sub = path.join(dir, folder)
   try {
     return fs
-      .readdirSync(styles)
+      .readdirSync(sub)
       .filter((n) => /\.xml$/i.test(n))
       .sort()
-      .map((n) => path.join(styles, n))
+      .map((n) => path.join(sub, n))
       .filter((p) => fs.statSync(p).isFile())
   } catch {
     return []
   }
+}
+
+/** The extra style files (`styles/*.xml`), as absolute paths by file name; none without the folder. */
+export function listDotStyleFiles(dir: string = getDotDir()): string[] {
+  return listDotXmlFiles(dir, 'styles')
+}
+
+/** The extra topology files (`toppar/*.xml`), as absolute paths by file name; none without the folder. */
+export function listDotTopparFiles(dir: string = getDotDir()): string[] {
+  return listDotXmlFiles(dir, 'toppar')
 }

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { loadDotStyles, loadUserStyle, markBundledStylesReadOnly, saveUserStyle } from '@renderer/worker/server/workerLifecycle'
+import { loadDotStyles, loadDotToppar, loadUserStyle, markBundledStylesReadOnly, saveUserStyle } from '@renderer/worker/server/workerLifecycle'
 import type { CueMol } from '@cuemol/core/src/cuemol'
 
 // Temp dirs a test makes, removed after it.
@@ -134,5 +134,30 @@ describe('markBundledStylesReadOnly (worker lifecycle)', () => {
         expect(markBundledStylesReadOnly(cm)).toBe(2)
         expect(sets[11].readonly).toBe(true)
         expect(sets[12].readonly).toBe(true)
+    })
+})
+
+/**
+ * The dot directory's topology files. TopparManager.readPrmTop reports a file
+ * it cannot read by returning false (it does not throw), and such a file must
+ * not keep the ones after it from being read.
+ */
+describe('loadDotToppar (worker lifecycle)', () => {
+    beforeEach(() => {
+        vi.spyOn(console, 'info').mockImplementation(() => undefined)
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    })
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('reads each file as xml in the order given and skips the one that fails', () => {
+        const readPrmTop = vi.fn((p: string, _type: string) => p !== '/dot/toppar/bad.xml')
+        const cm = {
+            getService: (name: string) => (name === 'TopparManager' ? { readPrmTop } : null),
+        } as unknown as CueMol
+
+        expect(loadDotToppar(cm, ['/dot/toppar/a.xml', '/dot/toppar/bad.xml', '/dot/toppar/c.xml'])).toBe(2)
+        expect(readPrmTop.mock.calls).toEqual([
+            ['/dot/toppar/a.xml', 'xml'], ['/dot/toppar/bad.xml', 'xml'], ['/dot/toppar/c.xml', 'xml'],
+        ])
     })
 })

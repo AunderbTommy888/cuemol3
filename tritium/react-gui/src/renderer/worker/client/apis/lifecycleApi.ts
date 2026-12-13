@@ -49,6 +49,21 @@ export async function loadDotStyles(transport: WorkerTransport, paths: string[])
     }
 }
 
+/**
+ * Load the dot directory's topology files (`~/.cuemol/toppar/*.xml`) into
+ * the topology dictionary, right after the library is initialized.
+ *
+ * @returns how many loaded; 0 on transport failure
+ */
+export async function loadDotToppar(transport: WorkerTransport, paths: string[]): Promise<number> {
+    try {
+        return await transport.invokeMethod('loadDotToppar', paths);
+    } catch (e) {
+        log.error('loadDotToppar failed:', e);
+        return 0;
+    }
+}
+
 export async function loadUserStyle(transport: WorkerTransport, userStylePath?: string): Promise<boolean> {
     try {
         return await transport.invokeMethod('loadUserStyle', userStylePath);
