@@ -50,7 +50,10 @@ tar xjf "$TMPDIR/$PKG_TGZ"
 cd "$TMPDIR"
 curl -fsSL --retry 3 -O "$THIRDPARTY_MIRROR_URL/${FFMPEG_DIST_WINDOWS}.zip"
 rm -rf "$TMPDIR/$FFMPEG_DIST_WINDOWS"
-unzip -q -o "${FFMPEG_DIST_WINDOWS}.zip"
+# Extract with the tar.exe of Windows (bsdtar, reads zip): the bash of Git for
+# Windows has no unzip on the windows-2022 runner image since 20261207, and its
+# own tar (GNU tar) does not read zip.
+"$(cygpath -S)/tar.exe" -xf "${FFMPEG_DIST_WINDOWS}.zip"
 rm -rf "$BASEDIR/ffmpeg"
 mkdir -p "$BASEDIR/ffmpeg/bin"
 cp "$FFMPEG_DIST_WINDOWS/bin/ffmpeg.exe" "$BASEDIR/ffmpeg/bin/"
