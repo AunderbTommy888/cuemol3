@@ -12,7 +12,7 @@
 using namespace molvis;
 
 CubicSpline::CubicSpline()
-     : m_nPoints(0),
+     : m_nPoints(0), m_bStartDeriv(false), m_bEndDeriv(false),
        m_pCoeff0(NULL), m_pCoeff1(NULL), m_pCoeff2(NULL), m_pCoeff3(NULL)
 {
 }
@@ -25,6 +25,9 @@ CubicSpline::~CubicSpline()
 /** re-initialization */
 void CubicSpline::cleanup()
 {
+  // The end derivatives are inputs like m_veclist and are kept here:
+  // generate() calls this when the number of points changes.
+
   // if (m_veclist.size()>0)
   // m_veclist.erase(m_veclist.begin(), m_veclist.end());
 
@@ -68,6 +71,7 @@ bool CubicSpline::generate()
   if (m_nPoints==1) {
     // Degenerated case (point)
     // cannot calculate spline, return constant polynom
+    // (the end derivatives are not used)
     const Vector4D &p0 = m_veclist[0];
 
     m_pCoeff3[0] = Vector4D();
@@ -76,122 +80,79 @@ bool CubicSpline::generate()
     m_pCoeff0[0] = p0;
     return true;
   }
-  else if (m_nPoints==2) {
-    // Degenerated case (line)
-    const Vector4D &p0 = m_veclist[0];
-    const Vector4D &p1 = m_veclist[1];
-
-    m_pCoeff3[0] = Vector4D();
-    m_pCoeff2[0] = Vector4D();
-    m_pCoeff1[0] = p1-p0;
-    m_pCoeff0[0] = p0;
-    return true;
-  }
 
   ///////////////////////////////////////////////////
-  // calculate natural spline coeffs
-
-  int intNo = m_nPoints - 1;  // number of intervals
-  int equNo = intNo - 1;  // number of equations
-
-  // interval sizes
-  double *h = MB_NEW double[intNo];
-  double *ih = MB_NEW double[intNo];
-
-  // diagonal of tridiagonal matrix
-  double *a = MB_NEW double[equNo];
-  // constant part of linear equations
-  Vector4D *dvec = MB_NEW Vector4D[equNo];
-  
-  // LR decomposition of tridiagonal matrix
-  double *m = MB_NEW double[equNo];
-  double *l = MB_NEW double[equNo - 1];
-  // ??
-  Vector4D *yvec = MB_NEW Vector4D[equNo];
-  Vector4D *xvec = MB_NEW Vector4D[equNo];
-
-  Vector4D d0, d1;
+  // calculate spline coeffs
+  //  The unknowns are the second derivatives M[i] (per chord length) at all
+  //  of the points. Two points with the natural end conditions give M=0,
+  //  i.e. the line between them.
 
   const std::vector<Vector4D> &invec = m_veclist;
-  // Vector4D *invec = MB_NEW Vector4D[m_nPoints];
-  // for (i=0; i<m_nPoints; i++) {
-  // invec[i] = m_veclist[i];
-  // }
-  
-  // calculate interval sizes as distance between points
+  const int intNo = m_nPoints - 1;  // number of intervals
+
+  // interval sizes: distance between points
+  std::vector<double> h(intNo);
+  double totlen = 0.0;
   for (i = 0; i < intNo; i++) {
-    //h[i] = Vec3DiffAbs(invec[i], invec[i + 1]);
     h[i] = (invec[i]-invec[i+1]).length();
     if (h[i] < F_EPS8) h[i] = F_EPS8;  // coincident pivots: keep 1/h finite
-    ih[i] = 1.0 / h[i];
+    totlen += h[i];
   }
 
-  // calculate diagonal of tridiagonal matrix
-  for (i = 0; i < equNo; i++)
-    a[i] = 2.0 * (h[i] + h[i + 1]);
+  // tridiagonal system A M = b
+  std::vector<double> lo(m_nPoints, 0.0), di(m_nPoints, 1.0), up(m_nPoints, 0.0);
+  std::vector<Vector4D> rhs(m_nPoints), mvec(m_nPoints);
 
-  // calculate LR decomposition of tridiagonal matrix
-  m[0] = a[0];
-  for (i = 0; i < equNo - 1; i++) {
-    l[i] = h[i + 1] / m[i];
-    m[i + 1] = a[i + 1] - l[i] * h[i + 1];
+  // inner rows: continuity of the first derivative
+  for (i = 1; i < intNo; i++) {
+    lo[i] = h[i-1];
+    di[i] = 2.0 * (h[i-1] + h[i]);
+    up[i] = h[i];
+    const Vector4D dif1 = (invec[i] - invec[i-1]).scale(1.0/h[i-1]);
+    const Vector4D dif2 = (invec[i+1] - invec[i]).scale(1.0/h[i]);
+    rhs[i] = (dif2 - dif1).scale(6.0);
   }
 
-  // interpolation is done separately for all 3 coordinates
-
-  for (i = 0; i < equNo; i++) {
-    // dvec[i] = 6.0*(ih[i]*(invec[i+1] - invec[i]) - ih[i+1]*(invec[i+2] - invec[i+1]));
-    Vector4D dif1 = invec[i+1] - invec[i];
-    Vector4D dif2 = invec[i+2] - invec[i+1];
-    dvec[i] = dif1.scale(ih[i]) - dif2.scale(ih[i+1]);
-    dvec[i] = dvec[i].scale(6.0);
+  // end rows: M=0 (natural; the initial values of the row), or the given
+  // first derivative (per whole-curve parameter --> per chord length)
+  if (m_bStartDeriv) {
+    di[0] = 2.0 * h[0];
+    up[0] = h[0];
+    const Vector4D dif = (invec[1] - invec[0]).scale(1.0/h[0]);
+    rhs[0] = (dif - m_startDeriv.scale(1.0/totlen)).scale(6.0);
+  }
+  if (m_bEndDeriv) {
+    const int n1 = m_nPoints - 1;
+    lo[n1] = h[intNo-1];
+    di[n1] = 2.0 * h[intNo-1];
+    const Vector4D dif = (invec[n1] - invec[n1-1]).scale(1.0/h[intNo-1]);
+    rhs[n1] = (m_endDeriv.scale(1.0/totlen) - dif).scale(6.0);
   }
 
   // forward elimination
-  yvec[0] = dvec[0];
-  for (i = 1; i < equNo; i++)
-    yvec[i] = dvec[i] - yvec[i-1].scale(l[i-1]);
+  for (i = 1; i < m_nPoints; i++) {
+    const double w = lo[i] / di[i-1];
+    di[i] -= w * up[i-1];
+    rhs[i] = rhs[i] - rhs[i-1].scale(w);
+  }
 
   // back substitution
-  xvec[equNo-1] = yvec[equNo-1].scale(-1.0/m[equNo-1]);
-  for (i = equNo - 2; i >= 0; i--) {
-    xvec[i] = yvec[i] + xvec[i+1].scale(h[i+1]);
-    xvec[i] = xvec[i].scale(-1.0/m[i]);
-  }
-  
-  // calculate spline points
+  mvec[m_nPoints-1] = rhs[m_nPoints-1].scale(1.0/di[m_nPoints-1]);
+  for (i = m_nPoints - 2; i >= 0; i--)
+    mvec[i] = (rhs[i] - mvec[i+1].scale(up[i])).scale(1.0/di[i]);
+
+  // calculate polynom coefficients (per interval parameter in [0,1])
   for (i = 0; i < intNo; i++) {
-    // calculate polynom coefficients
-    if (i == 0)
-      d0 = Vector4D(); // zero vector
-    else
-      d0 = xvec[i-1];
-    
-    if (i == intNo-1)
-      d1 = Vector4D(); // zero vector
-    else
-      d1 = xvec[i];
-    
+    const Vector4D &d0 = mvec[i];
+    const Vector4D &d1 = mvec[i+1];
+
     double hsq = h[i]*h[i];
     m_pCoeff3[i] = (d1 - d0).scale(hsq/6.0);
     m_pCoeff2[i] = d0.scale(0.5*hsq);
     m_pCoeff1[i] = invec[i+1] - invec[i] - (d1 + d0.scale(2.0)).scale(hsq/6.0);
     m_pCoeff0[i] = invec[i];
-
   }
 
-  delete [] h;
-  delete [] ih;
-  delete [] a;
-  delete [] dvec;
-  delete [] m;
-  delete [] l;
-  delete [] yvec;
-  delete [] xvec;
-
-  // delete [] invec;
-
-  // m_veclist.clear();
   return true;
 }
 
@@ -200,19 +161,34 @@ bool CubicSpline::interpolate(double par, Vector4D *vec,
                               Vector4D *dvec /*= NULL*/,
                               Vector4D *ddvec /*= NULL*/)
 {
-  // check parameter value f
+  // the interval of par (a knot belongs to the interval on its right,
+  // except for the last knot)
   int ncoeff = (int)::floor(par);
-  if (ncoeff<0)
-    ncoeff = 0;
   if (ncoeff>=(m_nPoints-1))
     ncoeff = m_nPoints-2;
+  if (ncoeff<0)
+    ncoeff = 0;
 
-  const Vector4D &coeff0 = m_pCoeff0[ncoeff];
-  const Vector4D &coeff1 = m_pCoeff1[ncoeff];
-  const Vector4D &coeff2 = m_pCoeff2[ncoeff];
-  const Vector4D &coeff3 = m_pCoeff3[ncoeff];
+  return interpolateSeg(ncoeff, par - (double)ncoeff, vec, dvec, ddvec);
+}
 
-  double f = par - (double)ncoeff;
+/** perform interpolation in the interval seg */
+bool CubicSpline::interpolateSeg(int seg, double f, Vector4D *vec,
+                                 Vector4D *dvec /*= NULL*/,
+                                 Vector4D *ddvec /*= NULL*/)
+{
+  if (m_nPoints<=0 || m_pCoeff0==NULL)
+    return false; // not generated
+
+  // (a single point has the constant polynom in the entry 0)
+  const int nseg = (m_nPoints>1) ? (m_nPoints-1) : 1;
+  if (seg<0 || seg>=nseg)
+    return false;
+
+  const Vector4D &coeff0 = m_pCoeff0[seg];
+  const Vector4D &coeff1 = m_pCoeff1[seg];
+  const Vector4D &coeff2 = m_pCoeff2[seg];
+  const Vector4D &coeff3 = m_pCoeff3[seg];
 
   Vector4D tmp;
   tmp = coeff3.scale(f) + coeff2;
@@ -234,6 +210,3 @@ bool CubicSpline::interpolate(double par, Vector4D *vec,
   }
   return true;
 }
-
-
-

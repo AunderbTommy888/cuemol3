@@ -80,62 +80,53 @@ MainChainRenderer *DisoRenderer::getTgtRend()
   return dynamic_cast<MainChainRenderer *>(pRend.get());
 }
 
-double calcDiffBezierLen(double rho,
-                         const Vector4D &pos1,
-                         const Vector4D &pos2,
-                         const Vector4D &pos3,
-                         const Vector4D &pos4)
-{
-  double irho = 1.0 - rho;
-  double rhosq = rho * rho;
-  double irhosq = irho * irho;
-  
-  Vector4D dv =
-    (pos4-pos3).scale(3.0*rhosq) +
-      (pos3-pos2).scale(6.0*rho*irho) +
-        (pos2-pos1).scale(3.0*irhosq);
-  
-  return dv.length();
-}
-
-double calcBezierLen(double rho, int ndiv,
-		     const Vector4D &pos1,
-		     const Vector4D &pos2,
-		     const Vector4D &pos3,
-                     const Vector4D &pos4)
-{
-  double delt = 1.0/double(ndiv);
-  
-  double res = 0.0;
-  double t = 0.0;
-  for (int i=1; i<=ndiv && t<=rho; ++i) {
-    t = double(i)/double(ndiv);
-    double dl = calcDiffBezierLen(t, pos1, pos2, pos3, pos4);
-    res += dl * delt;
-  }
-
-  return res;
-}
-
-void DisoRenderer::renderBezierDots(DisplayContext *pdl,
-                                    const Vector4D &pos1,
-                                    const Vector4D &pos2,
-                                    const Vector4D &pos3,
-                                    const Vector4D &pos4,
+void DisoRenderer::renderSplineDots(DisplayContext *pdl,
+                                    CubicSpline &spl,
                                     const ColorPtr &c1,
                                     const ColorPtr &c2)
 {
-  double estlen = (pos1-pos2).length() + (pos2-pos3).length() + (pos3-pos4).length();
-  int ndiv = int(::floor(estlen)) * 10;
-  if (ndiv<100) ndiv = 100;
-  MB_DPRINTLN("renderBzDot ndiv=%d", ndiv);
+  const int nseg = spl.getPoints() - 1;
+  if (nseg<1)
+    return;
 
-  int i;
-  double totlen = calcBezierLen(1.0, ndiv, pos1, pos2, pos3, pos4);
-  int ndot = int( ::ceil(totlen/m_dDotSep) );
+  int i, seg;
+  Vector4D v, dv;
 
-  double dotsep = totlen/double(ndot);
-  int idot=0;
+  // Division number and chord length of the intervals. The division follows
+  // the length of the Bezier control polygon of the interval.
+  std::vector<int> ndivs(nseg);
+  std::vector<double> chords(nseg);
+  double totchord = 0.0;
+  for (seg=0; seg<nseg; ++seg) {
+    Vector4D p0, d0, p1, d1;
+    spl.interpolateSeg(seg, 0.0, &p0, &d0);
+    spl.interpolateSeg(seg, 1.0, &p1, &d1);
+    const Vector4D q1 = p0 + d0.scale(1.0/3.0);
+    const Vector4D q2 = p1 - d1.scale(1.0/3.0);
+    const double estlen = (p0-q1).length() + (q1-q2).length() + (q2-p1).length();
+    int ndiv = int(::floor(estlen)) * 10;
+    if (ndiv<100) ndiv = 100;
+    ndivs[seg] = ndiv;
+    chords[seg] = (p1-p0).length();
+    totchord += chords[seg];
+  }
+
+  // The length of the curve: the derivative (per interval parameter)
+  // integrated in each interval. A knot is evaluated as the right end of the
+  // interval on its left (interpolate() would give the next interval's).
+  double totlen = 0.0;
+  for (seg=0; seg<nseg; ++seg) {
+    const double delt = 1.0/double(ndivs[seg]);
+    for (i=1; i<=ndivs[seg]; ++i) {
+      spl.interpolateSeg(seg, double(i)*delt, &v, &dv);
+      totlen += dv.length() * delt;
+    }
+  }
+
+  const int ndot = int( ::ceil(totlen/m_dDotSep) );
+  if (ndot<=0)
+    return;
+  const double dotsep = totlen/double(ndot);
 
   MB_DPRINTLN("Loop totlen=%f, ndot=%d, act dsep=%f", totlen, ndot, dotsep);
 
@@ -144,34 +135,34 @@ void DisoRenderer::renderBezierDots(DisplayContext *pdl,
     bGrad = true;
   pdl->color(c1);
 
-  double delt = 1.0/double(ndiv);
   double thres = dotsep;
   double len = 0.0;
-  for (i=1; i<ndiv; ++i) {
-    double t = double(i)/double(ndiv);
-    double dl = calcDiffBezierLen(t, pos1, pos2, pos3, pos4);
-    len += dl * delt;
-    if (len>thres) {
-      thres += dotsep;
+  double chord0 = 0.0; // chord length up to the start of the interval
+  for (seg=0; seg<nseg; ++seg) {
+    const int ndiv = ndivs[seg];
+    const double delt = 1.0/double(ndiv);
+    for (i=1; i<=ndiv; ++i) {
+      const double f = double(i)*delt;
+      spl.interpolateSeg(seg, f, &v, &dv);
+      len += dv.length() * delt;
+      if (len>thres) {
+        thres += dotsep;
 
-      double rho = t;
-      double irho = 1.0 - rho;
-      double rhosq = rho * rho;
-      double irhosq = irho * irho;
-      
-      Vector4D v = pos1.scale(irho*irhosq) +
-        pos2.scale(3.0 * rho*irhosq) +
-          pos3.scale(3.0 * rhosq*irho) +
-            pos4.scale(rho*rhosq);
-      
-      if (bGrad) {
-        ColorPtr pGradCol = ColorPtr(MB_NEW gfx::GradientColor(c1, c2, irho));
-        pdl->color(pGradCol);
+        // no dot on the end of the curve (the residue is drawn there)
+        if (seg==nseg-1 && i==ndiv)
+          break;
+
+        if (bGrad) {
+          // the gradient follows the whole-curve (chord length) parameter
+          const double rho = (totchord>0.0) ? (chord0 + f*chords[seg])/totchord : f;
+          ColorPtr pGradCol = ColorPtr(MB_NEW gfx::GradientColor(c1, c2, 1.0-rho));
+          pdl->color(pGradCol);
+        }
+        pdl->sphere(m_linew, v);
       }
-      pdl->sphere(m_linew, v);
     }
+    chord0 += chords[seg];
   }
-
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -201,12 +192,19 @@ void DisoRenderer::render(DisplayContext *pdl)
   ResidIterator iter(pCliMol);
   
   // In the CA link mode, short segments the target renderer does not draw
-  // (one or two residues between two breaks) are common. The dots skip them:
-  // they join the last drawn residue before a break to the next drawn one.
+  // (one or two residues between two breaks) are common. They are not ends
+  // of the dots: the dots join the last drawn residue before a break to the
+  // next drawn one.
   // The C-N link mode keeps the residue-to-residue rule.
   const bool bSkipUndrawn = (m_pTgtRend->getLinkMode()==MainChainRenderer::LINK_CA);
+  // The dots pass through the pivot atoms of the skipped residues (midpts).
+  // Only the residues of the target's selection: a target that draws the
+  // selected residues only (cartoon) draws none of a hidden region, and the
+  // dots must not trace all of its residues.
   MolResiduePtr pAnchor;
   bool bBroken = false;
+  std::vector<Vector4D> midpts;
+  SelectionPtr pTgtSel = m_pTgtRend->getSelection();
 
   MolResiduePtr pPrevRes, pRes;
   for (iter.first(); iter.hasMore(); iter.next()) {
@@ -219,6 +217,7 @@ void DisoRenderer::render(DisplayContext *pdl)
           // dots do not cross chains
           pAnchor = MolResiduePtr();
           bBroken = false;
+          midpts.clear();
         }
         else if (!m_pTgtRend->isLinked(pPrevRes, pRes)) {
           bBroken = true;
@@ -226,13 +225,22 @@ void DisoRenderer::render(DisplayContext *pdl)
       }
 
       Vector4D dumpos, dumvec;
-      if (!m_pTgtRend->getPivotAtom(pRes).isnull() &&
+      MolAtomPtr pPiv = m_pTgtRend->getPivotAtom(pRes);
+      if (!pPiv.isnull() &&
           m_pTgtRend->getDiffVec(pRes, dumpos, dumvec)) {
         // pRes is drawn by the target renderer
         if (!pAnchor.isnull() && bBroken)
-          rendDots(pdl, pRes, pAnchor);
+          rendDots(pdl, pRes, pAnchor, midpts);
+        // (midpts is emptied wherever the anchor changes)
         pAnchor = pRes;
         bBroken = false;
+        midpts.clear();
+      }
+      else if (!pAnchor.isnull() && !pPiv.isnull() &&
+               (pTgtSel.isnull() ||
+                pTgtSel->isSelectedResid(pRes)!=Selection::SEL_NONE)) {
+        // skipped residue after the anchor
+        midpts.push_back(pPiv->getPos());
       }
 
       pPrevRes = pRes;
@@ -286,10 +294,11 @@ void DisoRenderer::rendDiso(DisplayContext *pdl, MolResiduePtr pRes, MolResidueP
   // same chain & not linked --> disordered region
   MB_DPRINTLN("Unlinked: %s <--> %s", pRes->toString().c_str(), pPrevRes->toString().c_str());
 
-  rendDots(pdl, pRes, pPrevRes);
+  rendDots(pdl, pRes, pPrevRes, std::vector<Vector4D>());
 }
 
-void DisoRenderer::rendDots(DisplayContext *pdl, MolResiduePtr pRes, MolResiduePtr pPrevRes)
+void DisoRenderer::rendDots(DisplayContext *pdl, MolResiduePtr pRes, MolResiduePtr pPrevRes,
+                            const std::vector<Vector4D> &midpts)
 {
   bool res;
 
@@ -315,13 +324,28 @@ void DisoRenderer::rendDots(DisplayContext *pdl, MolResiduePtr pRes, MolResidueP
   if (!res)
     return;
 
-  Vector4D pos2 = pos1 + vvec1.scale(m_dStrength);
   double dstr2 = m_dStrength;
   if (m_dStrength2>0.0)
     dstr2 = m_dStrength2;
-  Vector4D pos3 = pos4 - vvec2.scale(dstr2);
-  
-  renderBezierDots(pdl, pos1, pos2, pos3, pos4,
+
+  // Clamped cubic spline from pos1 to pos4 through midpts. The end
+  // derivatives are per whole-curve parameter: without midpts the curve is
+  // the cubic Bezier of the control points pos1 + vvec1*strength and
+  // pos4 - vvec2*strength2, and with midpts the strength of the tangents
+  // does not depend on how they divide the curve.
+  const int nmid = int(midpts.size());
+  CubicSpline spl;
+  spl.setSize(nmid + 2);
+  spl.setPoint(0, pos1);
+  for (int i=0; i<nmid; ++i)
+    spl.setPoint(i+1, midpts[i]);
+  spl.setPoint(nmid+1, pos4);
+  spl.setStartDeriv(vvec1.scale(3.0*m_dStrength));
+  spl.setEndDeriv(vvec2.scale(3.0*dstr2));
+  if (!spl.generate())
+    return;
+
+  renderSplineDots(pdl, spl,
                    ColSchmHolder::getColor(pPrevRes),
                    ColSchmHolder::getColor(pRes));
 }
