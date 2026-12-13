@@ -1,6 +1,7 @@
 import type { CueMol } from '@cuemol/core/src/cuemol';
 import type { ScrEventManager } from '@cuemol/core/src/wrappers/ScrEventManager';
 import type { StyleManager } from '@cuemol/core/src/wrappers/StyleManager';
+import type { TopparManager } from '@cuemol/core/src/wrappers/TopparManager';
 import type { ViewInputConfig } from '@cuemol/core/src/wrappers/ViewInputConfig';
 import * as event from '@renderer/worker/shared/eventConst';
 import { renderText } from './textRender';
@@ -150,6 +151,44 @@ export function loadDotStyles(cm: CueMol, paths: readonly string[]): number {
         } catch (e) {
             for (const uid of globalSetUids(stylem)) if (!before.has(uid)) stylem.destroyStyleSet(0, uid);
             log.warn(`Worker> style file ${p} failed to load; skipped:`, e);
+        }
+    }
+    return loaded;
+}
+
+/**
+ * Load the dot directory's topology files (`~/.cuemol/toppar/*.xml`) into
+ * the topology dictionary: the distance limits of the bonds made inside an
+ * unknown residue (`<autobond>`), and residue definitions.
+ *
+ * - The files are read in the order given (by file name): where two set the
+ *   same thing, the later one wins.
+ * - A file that cannot be read is skipped with a warning and never stops the
+ *   startup. `readPrmTop` reports that by returning false, not by throwing;
+ *   the reason is in the library's log. What it read before the error stays.
+ *
+ * @returns how many files were loaded
+ */
+export function loadDotToppar(cm: CueMol, paths: readonly string[]): number {
+    const topm = cm.getService('TopparManager') as TopparManager | null;
+    if (topm === null) {
+        log.error('Worker> TopparManager unavailable; skip dot toppar files');
+        return 0;
+    }
+    let loaded = 0;
+    for (const p of paths) {
+        let ok = false;
+        try {
+            ok = topm.readPrmTop(p, 'xml');
+        } catch (e) {
+            log.warn(`Worker> toppar file ${p} failed to load; skipped:`, e);
+            continue;
+        }
+        if (ok) {
+            log.info(`Worker> loaded toppar file: ${p}`);
+            loaded++;
+        } else {
+            log.warn(`Worker> toppar file ${p} failed to load; skipped (see the log above)`);
         }
     }
     return loaded;

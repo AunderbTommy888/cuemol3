@@ -1,4 +1,4 @@
-# ユーザーの dot directory (`~/.cuemol/`): 起動スクリプトと追加 style
+# ユーザーの dot directory (`~/.cuemol/`): 起動スクリプト、追加 style、追加の topology
 
 起動のたびに同じ設定をするための場所。PyMOL の `~/.pymolrc` に当たる起動スクリプト (rc) と、
 手で書いた style を read-only で読む追加の style file を置く。
@@ -10,11 +10,13 @@
   startup.pml    PyMOL dialect                               3
   startup.cxc    ChimeraX dialect                            4
   styles/*.xml   追加 style (ファイル名順、read-only、global scope)
+  toppar/*.xml   追加の topology (ファイル名順。unknown residue の結合の基準など)
   local-api.json tritium_cli の接続情報 (local-api-server.md)
 ```
 
-- 場所の解決は main の `main/dotDir.ts` (`getDotDir` / `listStartupScripts` / `listDotStyleFiles`)。
-  renderer は `IPC.APP_PATH` の `dotDir` / `startupScripts` / `dotStyleFiles` で受け取る。
+- 場所の解決は main の `main/dotDir.ts` (`getDotDir` / `listStartupScripts` / `listDotStyleFiles` /
+  `listDotTopparFiles`)。renderer は `IPC.APP_PATH` の `dotDir` / `startupScripts` / `dotStyleFiles` /
+  `dotTopparFiles` で受け取る。
 - `CUEMOL_HOME` は rc と style だけでなく `local-api.json` の場所にも効く。main と `tritium_cli`
   (`cli/src/connection.ts` の `infoFilePath`) は同じ規則で場所を決める:
   `CUEMOL_LOCAL_API_INFO` -> `$CUEMOL_HOME/local-api.json` -> `~/.cuemol/local-api.json`。
@@ -44,6 +46,121 @@
     登録してから中身を読むので、途中で失敗すると、それまでに読めた定義が lookup に残る。読む前の
     global set の uid を控え (`getStyleSetsJSON(0)`)、例外のあとで増えた set を `destroyStyleSet` で
     消す。skip したファイルの定義は 1 つも残らない (C++ は変えていない)。
+
+## 追加の topology (`toppar/*.xml`)
+
+toppar XML (`data/prot_top.xml` などと同じ形式、root は `<toppar>`) を置くと、system の辞書の上に
+読み足される。今の用途は、辞書に無い残基 (unknown residue、リガンドなど) の共有結合を距離で決める
+基準の上書き (`<autobond>`)。`<resid>` の定義も同じ parser が読むので置けるが、同名の定義の扱いなどは
+確かめておらず、正式な機能ではない。
+
+### 読込
+
+- main の `listDotTopparFiles` (`main/dotDir.ts`) がファイル名順に並べ、`IPC.APP_PATH` の
+  `dotTopparFiles` で渡す。
+- worker の `loadDotToppar(cm, paths)` (`workerLifecycle.ts`) が `TopparManager.readPrmTop(path, 'xml')`
+  で 1 つずつ読む。`createAndInitCueMol.ts` が `initCueMol` の直後に呼ぶ (style、rc、最初の scene、
+  OS から渡されたファイルより前)。結合は分子を load したときに作るので、それより前でなければ効かない。
+- 読めなかったファイルは warn して skip し、起動は止めない。`readPrmTop` は失敗を例外ではなく
+  `false` で返す (ファイルが無い、XML の構文エラー、root が `<toppar>` でない)。理由は libcuemol2 の
+  log に出る (`XMLToppar> Error: cannot read ...`)。
+- 途中で失敗したファイルは、それまでに読めた行が残る (style のような巻き戻しはしない。閾値の上書き
+  だけなので害が小さい)。
+- 設定は起動時に 1 回読む。再読込の UI / コマンドは無い。
+- 結合は scene file に保存されず、load のたびに計算し直す。設定を変えると、同じ scene file でも
+  unknown residue の結合が変わる。
+- UXP GUI は読まない (dot directory は tritium の機能)。libcuemol2 自身は dot directory を知らず、
+  `TopparManager` の `readPrmTop` を script から呼べるようにしただけ (`TopparManager.qif`)。
+
+### `<autobond>`
+
+```xml
+<?xml version="1.0"?>
+<toppar>
+  <autobond>
+    <!-- class pair: h / light / heavy / other -->
+    <maxdist class1="light" class2="light" value="1.7"/>
+    <!-- element pair: takes precedence over the class pair -->
+    <maxdist elem1="C" elem2="S" value="1.9"/>
+    <maxdist elem1="Zn" elem2="*" value="0"/>
+  </autobond>
+</toppar>
+```
+
+2 原子の距離が、その組の `maxdist` 未満なら結合する。既定値はコードにあり
+(`AutoBondCrit::reset`)、ファイルには上書きだけを書く。
+
+| class | 名前 | 元素 |
+|---|---|---|
+| 0 | `h` | H |
+| 1 | `light` | B, C, N, O, F |
+| 2 | `heavy` | Si, P, S, Cl |
+| 3 | `other` | Cl より重い元素 (金属など)、元素不明の原子 |
+| なし | | He, Li, Be, Ne, Na, Mg, Al (class の組では結合しない) |
+
+| class の組 | 既定の閾値 (Å) |
+|---|---|
+| h-h | 0.9 |
+| h-light | 1.2 |
+| h-heavy, h-other | 1.4 |
+| light-light | 1.6 |
+| それ以外 | 2.3 |
+
+- `maxdist` は対称。`value="0"` でその組は結合しない。
+- 元素の指定の `*` は任意の元素。`*` にできるのは片側だけ。
+- **どの行を使うかは具体度で決まる** (記述順ではない):
+  1. 両側が元素の組 (`C`-`S`)
+  2. 片側が `*` の組 (`Zn`-`*`)
+  3. class の組
+  4. 既定値
+
+  `Zn`-`*` を `0` にして `Zn`-`S` だけ `2.6` にする、がどの順に書いても成り立つ。
+- 同じ具体度の中では後に読んだものが勝つ。同じ組を 2 回書いたら後の値で、ファイルはファイル名順に
+  読むので後のファイルが勝つ。片側 `*` の 2 つが同じ原子対に当たるとき (`C`-`*` と `Zn`-`*` が
+  あるときの C-Zn) も後に読んだ方。
+- 元素の組 (片側 `*` を含む) は、class の無い元素 (Na、Mg など) にも効く。`C`-`*` を書くと C と Na も
+  その距離未満なら結ぶ。
+- 不正な行は warn を出してその行だけ無視する (`XMLToppar> warning: <maxdist> ignored: ...`):
+  未知の class 名・元素記号、`class1`/`class2` と `elem1`/`elem2` の混在や片側だけの指定、
+  両側が `*`、`value` の欠落、`value` が数値でない・有限でない・負。
+
+この基準は 2 箇所で使われ、設定は両方に効く (`TopoBuilder::chkBondDist`):
+
+- `TopoBuilder::autogen` -- 辞書に無い残基の topology を作る。
+- `TopoBuilder::appTopoResid` -- 辞書にある残基のうち、辞書の結合に現れなかった原子を距離で結ぶ。
+
+残基間の link の距離は toppar XML の `<link>` が持っており、`<autobond>` の対象ではない。
+
+### 実装 (libcuemol2)
+
+- `AutoBondCrit` (`src/modules/molstr/AutoBondCrit.{hpp,cpp}`) が class の行列と元素の組を持ち、
+  `check(elem1, elem2, dist)` で判定する。`TopoDB` が 1 つ持つ (`getAutoBondCrit`)。
+  - 元素の組は `*` を展開せず、専用の値 (`ANY = 0`) のまま持つ。`getElemDists` は設定した順に
+    列挙する (`Zn`-`*` は 1 件のまま出る)。
+  - `maxDist()` は全閾値の最大で、`chkBondDist` の先頭の打ち切りに使う (既定の 2.3 より大きい値を
+    設定しても効く)。
+  - 値の読み書きは `setClassDist` / `setElemDist` / `getClassDist` / `getElemDists` に集めてあり、
+    XML parser はその利用者の 1 つ。
+- `XMLTopparParser` は root 要素が `<toppar>` でなければ読込失敗にする (誤って置いた style XML が
+  0 件のまま成功扱いにならないように)。`startElement` は C でコンパイルされた expat の callback
+  から呼ばれるので、ここでは例外を投げず `ExpatInStream::setError` で知らせる (`parse()` が expat を
+  抜けたところで `IOException` を投げる)。`<maxdist>` の不正な行も throw しない。
+- `XMLTopparFile::read(const char *)` は失敗の理由を log に出す (以前は黙って `false` を返した)。
+- `TopparManager` は `StyleMgr` と同じ形の scriptable な singleton。`initClass` / `finiClass` は
+  override せず、instance は今までどおり `molstr::init()` の `TopparManager::init()` で作る
+  (class の登録時に作ると `ElemSym::init()` より前になり、直後の `init()` と二重になる)。
+
+### 既知の制限
+
+- 既存の `<resid>` / `<link>` / `<params>` の handler は expat の callback の中で `MB_THROW` している
+  (属性の欠落など)。system の toppar XML では通らない経路だが、利用者が書いた `<resid>` では
+  起こりうる。利用者の residue 定義を正式に扱うときに `setError` へ直す。
+- GUI は無い。足すときに要るもの: `<autobond>` / `<resid>` の writer (`XMLTopparFile` は読込専用)、
+  定義の出どころの記録 (`TopoDB` はどのファイルから来たかを覚えていない)、load 済みの分子への反映
+  (autogen した topology は object の UID 付きの名前で `TopoDB` に残り、次回もそれが使われるので、
+  先に消す操作が要る)、GUI が書くファイルの置き場所 (style と同じく dotfile とは分け、dotfile の
+  後に読んで勝たせる)。
+- headless の `tritium_cli` を作るときは、同じ起動手順に `loadDotToppar` を入れる。
 
 ## 起動スクリプト (rc)
 

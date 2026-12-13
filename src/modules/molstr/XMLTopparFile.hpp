@@ -76,6 +76,7 @@ namespace molstr {
 
     int m_nResids;
     int m_nLinks;
+    int m_nAutoBonds;
     
   public:
     typedef qlib::MapTable<LString> Attrs;
@@ -145,6 +146,10 @@ namespace molstr {
 
     void startLinkTarg(const Attrs &attrs);
     void startLinkBond(const Attrs &attrs);
+
+    /// autobond-maxdist tag processing: sets a limit of the bonds made by
+    /// distance. A bad entry is reported and ignored.
+    void startAutoBondMaxDist(const Attrs &attrs);
 
     /// param-atom tag processing
     void startParAtom(const Attrs &attrs);

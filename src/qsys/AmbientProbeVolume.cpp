@@ -279,10 +279,11 @@ bool AmbientProbeVolume::update(gfx::DisplayContext *pdc, const ScenePtr &pScene
 
     const double ms =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    LOG_DPRINTLN("AO probes (GPU, %s): %d spheres (collected in %.0f ms), %dx%dx%d probes of "
-                 "%.1f A, baked in %.0f ms (CPU side, GPU not awaited)",
-                 settleSec > 0.0 ? "live" : "export", int(sph.size()), collectMs, m_dim[0],
-                 m_dim[1], m_dim[2], h, ms);
+    // (debug output: a bake runs on every change of the scene)
+    MB_DPRINTLN("AO probes (GPU, %s): %d spheres (collected in %.0f ms), %dx%dx%d probes of "
+                "%.1f A, baked in %.0f ms (CPU side, GPU not awaited)",
+                settleSec > 0.0 ? "live" : "export", int(sph.size()), collectMs, m_dim[0],
+                m_dim[1], m_dim[2], h, ms);
     return true;
 }
 

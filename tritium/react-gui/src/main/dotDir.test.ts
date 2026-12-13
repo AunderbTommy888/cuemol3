@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { listDotStyleFiles, listStartupScripts } from './dotDir'
+import { listDotStyleFiles, listDotTopparFiles, listStartupScripts } from './dotDir'
 
 // Temp dirs a test makes, removed after it.
 const tmpDirs: string[] = []
@@ -32,5 +32,11 @@ describe('dotDir', () => {
     fs.mkdirSync(path.join(dir, 'styles'))
     for (const n of ['b.xml', 'a.XML', 'notes.txt']) fs.writeFileSync(path.join(dir, 'styles', n), '')
     expect(listDotStyleFiles(dir).map((p) => path.basename(p))).toEqual(['a.XML', 'b.xml'])
+
+    // toppar/ is its own folder, listed the same way (the later file wins when read in this order)
+    expect(listDotTopparFiles(dir)).toEqual([])
+    fs.mkdirSync(path.join(dir, 'toppar'))
+    for (const n of ['20_b.xml', '10_a.xml', 'notes.txt']) fs.writeFileSync(path.join(dir, 'toppar', n), '')
+    expect(listDotTopparFiles(dir).map((p) => path.basename(p))).toEqual(['10_a.xml', '20_b.xml'])
   })
 })

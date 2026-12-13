@@ -15,6 +15,9 @@
 
 #include "ResiToppar.hpp"
 #include "ResiPatch.hpp"
+#include "ElemSym.hpp"
+
+#include <cmath>
 
 using namespace molstr;
 
@@ -23,6 +26,7 @@ XMLTopparFile::XMLTopparFile()
 {
   m_nResids = 0;
   m_nLinks = 0;
+  m_nAutoBonds = 0;
 }
 
 XMLTopparFile::~XMLTopparFile()
@@ -62,11 +66,14 @@ bool XMLTopparFile::read(const char *filename)
     fis.close();
   }
   catch (const qlib::LException &e) {
+    LOG_DPRINTLN("XMLToppar> Error: cannot read \"%s\": %s", filename, e.getMsg().c_str());
     return false;
   }
 
   LOG_DPRINTLN("XMLToppar> read %d residues.", m_nResids);
   LOG_DPRINTLN("XMLToppar> read %d links.", m_nLinks);
+  if (m_nAutoBonds>0)
+    LOG_DPRINTLN("XMLToppar> read %d autobond limits.", m_nAutoBonds);
   return true;
 }
 
@@ -492,6 +499,75 @@ void XMLTopparFile::startParAtom(const Attrs &attrs)
 
 /////////////////////////////////
 
+//////////
+
+namespace {
+  /// Element of an elem1/elem2 attribute: an element ID, AutoBondCrit::ANY
+  /// for "*", or -1 for an unknown symbol
+  int autoBondElem(const LString &str)
+  {
+    if (str.equals("*"))
+      return AutoBondCrit::ANY;
+    const int id = ElemSym::str2SymID(str);
+    return (id==ElemSym::XX) ? -1 : id;
+  }
+}
+
+void XMLTopparFile::startAutoBondMaxDist(const Attrs &attrs)
+{
+  // This runs inside the callback of expat (C code): nothing may be thrown
+  // here. A bad entry is reported and ignored, and the rest is read.
+  const bool bCls1 = attrs.containsKey("class1");
+  const bool bCls2 = attrs.containsKey("class2");
+  const bool bElem1 = attrs.containsKey("elem1");
+  const bool bElem2 = attrs.containsKey("elem2");
+
+  LString reason;
+  double value = 0.0;
+
+  if (!attrs.containsKey("value")) {
+    reason = "no value";
+  }
+  else {
+    // (toDouble() alone lets nan/inf through on some platforms)
+    const LString sval = attrs.get("value");
+    if (!sval.toDouble(&value) || !std::isfinite(value) || value<0.0)
+      reason = LString::format("bad value \"%s\"", sval.c_str());
+  }
+
+  if (!reason.isEmpty()) {
+  }
+  else if (bCls1 && bCls2 && !bElem1 && !bElem2) {
+    const int cls1 = AutoBondCrit::classFromName(attrs.get("class1"));
+    const int cls2 = AutoBondCrit::classFromName(attrs.get("class2"));
+    if (cls1==AutoBondCrit::CLS_NONE || cls2==AutoBondCrit::CLS_NONE)
+      reason = LString::format("unknown class in \"%s\"-\"%s\"",
+                               attrs.get("class1").c_str(), attrs.get("class2").c_str());
+    else
+      m_pTopoDB->getAutoBondCrit().setClassDist(cls1, cls2, value);
+  }
+  else if (bElem1 && bElem2 && !bCls1 && !bCls2) {
+    const int elem1 = autoBondElem(attrs.get("elem1"));
+    const int elem2 = autoBondElem(attrs.get("elem2"));
+    if (elem1<0 || elem2<0)
+      reason = LString::format("unknown element in \"%s\"-\"%s\"",
+                               attrs.get("elem1").c_str(), attrs.get("elem2").c_str());
+    else if (!m_pTopoDB->getAutoBondCrit().setElemDist(elem1, elem2, value))
+      reason = "both elements are \"*\"";
+  }
+  else {
+    reason = "needs class1 and class2, or elem1 and elem2";
+  }
+
+  if (!reason.isEmpty()) {
+    LOG_DPRINTLN("XMLToppar> warning: <maxdist> ignored: %s", reason.c_str());
+    return;
+  }
+  m_nAutoBonds++;
+}
+
+//////////
+
 bool XMLTopparParser::tagMatch2(const char *tag1, const char *tag2) const
 {
   if (getParentTag(1).equalsIgnoreCase(tag1) &&
@@ -511,6 +587,14 @@ bool XMLTopparParser::tagMatch3(const char *tag1, const char *tag2, const char *
 
 void XMLTopparParser::startElement(const LString &name, const ExpatInStream::Attributes &attrs)
 {
+  if (getDepth()==0 && !name.equalsIgnoreCase("toppar")) {
+    // Not a toppar file (e.g. a style file put in the wrong place).
+    // (This is a callback of expat, C code: report by setError(), not by
+    //  an exception. parse() throws after expat returns.)
+    setError(LString::format("root element is <%s>, not <toppar>", name.c_str()));
+    return;
+  }
+
   m_tagstk.push_front(name);
   // MB_DPRINTLN("XMLToppar> tag=%s, parent=%s", name.c_str(), getParentTag().c_str());
 
@@ -569,6 +653,11 @@ void XMLTopparParser::startElement(const LString &name, const ExpatInStream::Att
 
   if (tagMatch3("params", "atoms", "atom"))
     m_pReader->startParAtom(myattrs);
+
+  /////
+
+  if (tagMatch3("toppar", "autobond", "maxdist"))
+    m_pReader->startAutoBondMaxDist(myattrs);
 }
 
 void XMLTopparParser::endElement(const LString &name)

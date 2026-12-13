@@ -16,10 +16,15 @@ import {
 // The path is forwarded to the Web Worker, which passes it to
 // cuemol_internal.initCueMol(path) before any scene operations are performed.
 export async function createAndInitCueMol(): Promise<AsyncCueMol> {
-    const { sysConfigPath, userStylePath, userStyleExists, dotStyleFiles } =
+    const { sysConfigPath, userStylePath, userStyleExists, dotStyleFiles, dotTopparFiles } =
         await window.electronAPI.invoke(IPC.APP_PATH)
     const cm = new AsyncCueMol()
     await cm.initCueMol(sysConfigPath || undefined)
+
+    // The dot directory's topology files (~/.cuemol/toppar/*.xml), on top of
+    // the system dictionary. Before anything loads a molecule: the bonds of
+    // a molecule are made when it is loaded.
+    if (dotTopparFiles?.length) await cm.loadDotToppar(dotTopparFiles)
 
     // The dot directory's styles (~/.cuemol/styles/*.xml), read-only, before
     // the user style: each set loaded goes first in the list, so the user

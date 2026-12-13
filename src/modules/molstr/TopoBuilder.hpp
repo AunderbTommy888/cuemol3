@@ -28,8 +28,6 @@ namespace molstr {
 
     MolCoordPtr m_pMol;
 
-    double m_distmat[4][4];
-
   public:
     static const int AUTOGEN_GLOBAL = 0;
     static const int AUTOGEN_SCENE = 1;

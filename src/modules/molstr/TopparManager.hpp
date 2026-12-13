@@ -10,7 +10,9 @@
 #include "molstr.hpp"
 
 #include <qlib/LString.hpp>
+#include <qlib/LScrObjects.hpp>
 #include <qlib/SingletonBase.hpp>
+#include <qlib/mcutils.hpp>
 
 namespace molstr {
   using qlib::LString;
@@ -21,8 +23,14 @@ namespace molstr {
 
   class TopparManager;
 
-  class MOLSTR_API TopparManager : public qlib::SingletonBase<TopparManager>
+  /// Topology/parameter dictionaries (singleton, scriptable).
+  /// The instance is made by init() below (called from molstr::init()), not
+  /// by the class registration: initClass/finiClass are not overridden.
+  class MOLSTR_API TopparManager : public qlib::LSingletonScrObject,
+  public qlib::SingletonBase<TopparManager>
   {
+    MC_SCRIPTABLE;
+
   private:
     /** dictionary of the current force field parameters */
     ParamDB *m_pParamDB;
@@ -39,7 +47,15 @@ namespace molstr {
     /** module initialization */
     bool load();
 
+    /// Read a topology/parameter file of filetype ("xml" or "cns") into the
+    /// dictionaries. Returns false when it cannot be read (no file, not a
+    /// toppar file, XML syntax error); nothing is thrown.
     bool readPrmTop(const char *fname, const char *filetype);
+
+    /// (scripting interface of readPrmTop)
+    bool readPrmTopScr(const LString &fname, const LString &filetype) {
+      return readPrmTop(fname.c_str(), filetype.c_str());
+    }
 
     ResiToppar *getResiToppar(const LString &resnam);
     ResiToppar *createResiToppar(const LString &resnam);
