@@ -193,6 +193,7 @@ add_executable(test_molvis
   modules/molvis/test_cpk2renderer.cpp
   modules/molvis/test_tracestickrenderer.cpp
   modules/molvis/test_smoothspline.cpp
+  modules/molvis/test_cubicspline.cpp
   modules/molvis/test_script_index_checks.cpp
   modules/molvis/test_tubegpumesh.cpp
 )
