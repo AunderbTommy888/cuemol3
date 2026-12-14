@@ -12,7 +12,6 @@
 import type { SchemaSectionDef } from './types'
 import { vdwRadiiRows } from '@renderer/features/inspector/schema/shared/vdwRadii'
 import { eq } from './predicates'
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 
 const DRAWMODE_LABELS: Record<string, string> = {
   fill: 'Fill',
@@ -70,7 +69,6 @@ function sections(): SchemaSectionDef[] {
         // algorithms carry a cell budget that coarsens rather than allocate
         // gigabytes at the top, and say so in the log.
         { kind: 'numEnum', keys: ['detail'], label: 'Detail', ladder: [1, 2, 4, 8, 16, 24, 32] },
-        ...clipCapRows(),
       ],
     },
     {

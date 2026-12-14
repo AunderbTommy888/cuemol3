@@ -10,7 +10,6 @@
 
 import type { SchemaSectionDef } from './types'
 import { sphereStickRows } from './ballstick'
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 import { linkModeRow } from '@renderer/features/inspector/schema/shared/linkMode'
 
 export const TRACESTICK_SECTIONS: SchemaSectionDef[] = [
@@ -18,6 +17,6 @@ export const TRACESTICK_SECTIONS: SchemaSectionDef[] = [
     key: 'tracestick',
     title: 'Trace stick',
     defaultExpanded: true,
-    rows: [...sphereStickRows({ realtime: true }), linkModeRow, ...clipCapRows('atom')],
+    rows: [...sphereStickRows({ realtime: true }), linkModeRow],
   },
 ]

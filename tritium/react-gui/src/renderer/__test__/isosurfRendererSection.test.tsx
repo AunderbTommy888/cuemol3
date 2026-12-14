@@ -8,13 +8,13 @@
  *   - the registry resolves `type_name === "isosurf"` to a single "Isosurf"
  *     section (default-expanded);
  *   - the curated rows render (Map kind / Center update / Drawing mode /
- *     Line-Point size / Max grid size / Cap mode / Back-face culling / Use
+ *     Line-Point size / Max grid size / Seal boundary / Back-face culling / Use
  *     periodic boundary / Limit display by / Target / Selection / Distance) and
  *     unrelated props (colormode / target / sel -- owned by the Coloring panel
  *     -- and siglevel) are ignored;
  *   - "Map kind" is the read-only kind forwarded from the DensityMap: static
  *     text, and dropped entirely when it resolves to nothing;
- *   - "Cap mode" writes the tri-state `cap_mode` as raw enum ids;
+ *   - "Seal boundary" writes the tri-state `cap_mode` as raw enum ids;
  *   - "Drawing mode" writes `drawmode`; Line/Point size is disabled while the
  *     mode is "fill" and enabled for line / point (UXP updateDisabledState);
  *   - "Max grid size" commits a single-step `max_grids`; "Back-face culling"
@@ -167,7 +167,7 @@ describe('the isosurf page', () => {
       'Drawing mode',
       'Line/Point size',
       'Max grid size',
-      'Cap mode',
+      'Seal boundary',
       'Back-face culling',
       'Use periodic boundary',
       'Limit display by',
@@ -289,7 +289,7 @@ describe('the isosurf page', () => {
     const { container, unmount } = mountTree(
       <SchemaSection section={ISOSURF_SECTIONS[0]} rendererType="isosurf" entries={isosurfEntries()} onSet={onSet} onReset={vi.fn()} sceneId={1} nodeId={2} />,
     )
-    const sel = rowByLabel(container, 'Cap mode')!.querySelector('select') as HTMLSelectElement
+    const sel = rowByLabel(container, 'Seal boundary')!.querySelector('select') as HTMLSelectElement
     // The C++ enumdef is alphabetical (auto/off/on); the row fixes the order.
     expect(Array.from(sel.options).map((o) => o.value)).toEqual(['auto', 'on', 'off'])
     expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(['Auto', 'On', 'Off'])

@@ -17,7 +17,6 @@
  */
 
 import { NUCL_TUBE_SECTIONS } from './tube'
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 import { NuclBaseTypeRow, isBaseNone } from '@renderer/features/inspector/rows/NuclBaseTypeRow'
 import type { PropCtx, SchemaSectionDef } from './types'
 import type { PropMultiWrite } from '@renderer/features/inspector/rendererPropSections'
@@ -106,9 +105,6 @@ const NUCL_BASE_SECTION: SchemaSectionDef = {
       decimals: 1,
       unit: '%',
     },
-    // The cap of the tube and of the bases: here, not on the tube pages,
-    // which "Show tube" disables
-    ...clipCapRows('tube'),
   ],
 }
 

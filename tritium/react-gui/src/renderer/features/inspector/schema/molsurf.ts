@@ -11,7 +11,6 @@
 
 import type { SchemaSectionDef } from './types'
 import { eq } from './predicates'
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 
 const DRAWMODE_LABELS: Record<string, string> = {
   fill: 'Fill',
@@ -47,7 +46,6 @@ export const MOLSURF_SECTIONS: SchemaSectionDef[] = [
         emptyOption: 'blank',
       },
       { kind: 'sel', key: 'showsel', label: 'Selection' },
-      ...clipCapRows(),
     ],
   },
 ]

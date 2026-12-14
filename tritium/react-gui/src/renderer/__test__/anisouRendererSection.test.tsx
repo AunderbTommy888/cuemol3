@@ -39,6 +39,7 @@ import {
   RENDERER_SECTION_REGISTRY,
 } from '@renderer/features/inspector/rendererPropSections'
 import { PropertiesTab } from '@renderer/features/inspector/PropertiesTab'
+import { RENDERER_COMMON_SECTIONS } from '@renderer/features/inspector/schema/common'
 
 
 function entry(over: Partial<GenericPropEntry>): GenericPropEntry {
@@ -93,12 +94,33 @@ describe('AnIsoURenderer section registry', () => {
   })
 })
 
-describe('the clip cap rows', () => {
-  it('appear on ballstick but not on anisou, which shares its base rows and draws no cap', () => {
-    const keys = (type: string) =>
-      getRendererPropSections(type).flatMap((s) => s.rows.map((r) => ('key' in r ? r.key : '')))
-    expect(keys('ballstick')).toContain('clip_cap_mode')
-    expect(keys('anisou')).not.toContain('clip_cap_mode')
+describe('the clip cap rows of Basic settings', () => {
+  // anisou inherits both cap properties from BallStickRenderer but draws no
+  // cap. The mode is `solid`, so a gate on the mode row alone would still let
+  // the colour row through.
+  it('show on ballstick and not on anisou, which exposes the same properties', () => {
+    const capEntries = [
+      entry({ key: 'clip_cap_mode', type: 'enum', value: 'solid', enumdef: ['surface', 'solid', 'off'] }),
+      entry({ key: 'clip_cap_color', type: 'object<AbstractColor>', value: '#FFFFFF' }),
+    ]
+    const labels = (rendererType: string) => {
+      const { container, unmount } = mountTree(
+        <SchemaSection
+          section={RENDERER_COMMON_SECTIONS[0]}
+          entries={capEntries}
+          rendererType={rendererType}
+          sceneId={1}
+          nodeId={100}
+          onSet={vi.fn()}
+          onReset={vi.fn()}
+        />,
+      )
+      const found = ['Clip cap', 'Clip cap color'].filter((l) => rowByLabel(container, l) !== null)
+      unmount()
+      return found
+    }
+    expect(labels('ballstick')).toEqual(['Clip cap', 'Clip cap color'])
+    expect(labels('anisou')).toEqual([])
   })
 })
 

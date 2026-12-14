@@ -19,6 +19,7 @@
  */
 
 import { eq, not, typeIs } from './predicates'
+import { CLIP_CAP_ROWS } from './shared/clipCap'
 import type { SchemaSectionDef } from './types'
 
 /** Edge-type options in reading order (the C++ enumdef is alphabetical). */
@@ -66,6 +67,9 @@ export const RENDERER_COMMON_SECTIONS: SchemaSectionDef[] = [
         emptyOption: 'none',
       },
       { kind: 'num', key: 'alpha', label: 'Opacity', min: 0, max: 1, step: 0.1, realtime: true },
+      // How the renderer paints its cut at the slab front plane; only the
+      // renderers that cap expose the properties.
+      CLIP_CAP_ROWS,
     ],
   },
   {
