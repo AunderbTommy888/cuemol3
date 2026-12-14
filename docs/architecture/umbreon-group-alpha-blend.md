@@ -9,8 +9,6 @@ host-verified from tritium on 2026-07-25), and extended after black edge lines
 came out **white** under two translucent sections of the same alpha — the same
 formula, read per pixel (see "Sections sharing an alpha are one veil").
 
-Related: [umbreon の Electron メモリ制約と process 分離設計](../plans/umbreon-process-isolation-plan.md).
-
 ## Context
 
 Rendering a scene with the umbreon backend blew **opaque** renderers out to

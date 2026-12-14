@@ -33,7 +33,6 @@ import {
   SECTION_TYPE_LABELS,
   SECTION_TYPES_NO_FANCY,
 } from './labels'
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 import type { PropRowDef, SchemaSectionDef } from './types'
 import { linkModeRow } from '@renderer/features/inspector/schema/shared/linkMode'
 
@@ -150,7 +149,6 @@ export const CARTOON_SECTIONS: SchemaSectionDef[] = [
         step: 1,
         decimals: 1,
       },
-      ...clipCapRows('tube'),
     ],
   },
   {

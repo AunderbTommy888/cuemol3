@@ -28,7 +28,6 @@
 
 import { and, eq, notOneOf, present } from './predicates'
 import { CAP_LABELS, SECTION_TYPE_LABELS, SHARP_TYPES } from './labels'
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 import type { Predicate, PropCtx, SchemaSectionDef } from './types'
 import type { PropMultiWrite } from '@renderer/features/inspector/rendererPropSections'
 import { linkModeRow } from '@renderer/features/inspector/schema/shared/linkMode'
@@ -71,14 +70,12 @@ const AXIS_STEP = 0.01
 
 /**
  * The tube pages. `disabledWhen`, when given, disables all three at once --
- * which is what the nucl renderer's "Show tube" flag does. `withCap` adds the
- * clip cap rows to the main page (the nucl renderer puts them on its own page,
- * as they also cap its bases). `withLinkMode` adds the link mode row (the CA
- * link mode does not apply to nucleic acids, so the nucl renderer has none).
+ * which is what the nucl renderer's "Show tube" flag does. `withLinkMode` adds
+ * the link mode row (the CA link mode does not apply to nucleic acids, so the
+ * nucl renderer has none).
  */
 export function tubeSections(
   disabledWhen?: Predicate,
-  withCap = true,
   withLinkMode = true,
 ): SchemaSectionDef[] {
   return [
@@ -96,7 +93,6 @@ export function tubeSections(
         { kind: 'bool', key: 'segend_fade', label: 'Segment-end fade out' },
         { kind: 'text', key: 'pivotatom', label: 'Pivot atom name', placeholder: '(default)' },
         ...(withLinkMode ? [linkModeRow] : []),
-        ...(withCap ? clipCapRows('tube') : []),
       ],
     },
     {
@@ -221,4 +217,4 @@ export const TUBE_SECTIONS: SchemaSectionDef[] = tubeSections()
  * off. A nucl renderer always has the flag; a host without it leaves the
  * sections enabled rather than dead.
  */
-export const NUCL_TUBE_SECTIONS: SchemaSectionDef[] = tubeSections(eq('show_tube', false), false, false)
+export const NUCL_TUBE_SECTIONS: SchemaSectionDef[] = tubeSections(eq('show_tube', false), false)
