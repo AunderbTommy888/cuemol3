@@ -37,10 +37,12 @@ activity-bar group in place of the PoC `DummyPane4`.
   quaternion), so each rotation field is a transient accumulator: `onChange`
   applies the per-frame delta via the `rotateView` worker service, and the field
   resets to 0 on release — mirroring the UXP wheel's reset-on-release textbox.
-- **Translation / Zoom / Slab / Dist are absolute**, bound to live values from a
-  new `useViewXform` hook and written through `setViewXform`. The worker clamps
-  zoom to `>= 0.01` and slab/distance to `>= 0` (UXP `zoomView`/`slabView` lower
-  bounds); the widget itself stays unbounded for the fake-dial feel.
+- **Translation / Zoom / Slab / Dist show absolute values**, bound to live values
+  from a new `useViewXform` hook. A typed value is written absolutely through
+  `setViewXform`; a drag is relative (see the 2026-12-14 update below). The
+  worker clamps zoom to `>= 0.01` and slab/distance to `>= 0` (UXP
+  `zoomView`/`slabView` lower bounds); the widget itself stays unbounded for the
+  fake-dial feel.
 - **View transform is not undo-tracked.** `viewXform.service` setters do **not**
   wrap in `withUndoTxn`, matching `viewProjection.service` — camera manipulation
   is transient view state (like mouse navigation), not an undo step.
@@ -78,6 +80,30 @@ The pane was placed in the Explorer group by this ADR. It now sits in a new
 Color. The pane itself is unchanged apart from its header icon (`ui.viewXform`;
 `ui.camera` belongs to the Camera pane now). See
 [camera-pane](../../architecture/camera-pane.md).
+
+## Update (2026-12-14): Zoom / Slab / Dist drag like the UXP wheels
+
+A slab dragged past twice the view distance (400 at the default 200) jumped back
+on release: the field sent "value at drag start + travel" absolutely, the C++
+setter cut it, and the pane did not read it back until the drag ended. The
+fields now follow the UXP wheel:
+
+- **A drag or an arrow press is relative.** Each frame's delta goes to the
+  `nudgeViewXform` worker service, which adds it to the value the view holds now
+  and returns what it holds afterwards (`ScalarCameraField` in `ViewPane.tsx`,
+  `nudge` in `useViewXform`). The field always shows the real value, so a limit
+  is felt at once and travel past it does not pile up. A typed value stays
+  absolute (`setViewXform`), as UXP `onValChgZs`.
+- **Zoom and Slab are reversed** (dragging right lowers them; UXP
+  `zoomView(-del)` / `slabView(-del)`), through the `invertDrag` prop of
+  `DragNumericField`, which reverses the body drag only: `>` still raises the
+  value. Dist runs the other way (UXP `+del`).
+- **The UXP panel's upper caps (zoom and slab 1000) are not carried over.**
+  They would cut off large structures the way the distance limit did; the
+  camera's own range (10000) is the one upper limit.
+- The C++ slab is no longer limited by the view distance, and fits move the
+  camera back for a deep box; see [view-fit](../../architecture/view-fit.md)
+  ("slab と distance").
 
 ## Notes
 
