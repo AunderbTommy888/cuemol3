@@ -169,8 +169,9 @@ because its progress advances continuously within a frame.
   thread. The current frame therefore runs to its next cancellation boundary
   instead of dying at once (an external-process render is killed outright).
 - umbreon's memory ceiling in the Electron renderer (a large GI + OIDN
-  allocation hits Chromium's PartitionAlloc limit and crashes) now applies per movie frame as well: a GI + OIDN movie at a resolution that
-  crashes a still will crash the same way on its first frame.
+  allocation hits Chromium's PartitionAlloc limit and crashes) now applies
+  per movie frame as well: a GI + OIDN movie at a resolution that crashes a
+  still will crash the same way on its first frame.
 
 ## Notes
 
