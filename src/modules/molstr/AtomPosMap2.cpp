@@ -99,7 +99,10 @@ void AtomPosMap2::ensureBuilt()
 
   // CGAL builds the tree lazily on the first query, and that build is not
   // thread-safe; force it here so concurrent queries afterwards are safe.
-  pTree->build();
+  // Kd_tree::build() must not run on a built tree (CGAL asserts !is_built()),
+  // and callers do call this again on a cached map (searchNearestAtoms).
+  if (!pTree->is_built())
+    pTree->build();
 }
 
 void AtomPosMap2::searchNearestAtoms(std::size_t n,
