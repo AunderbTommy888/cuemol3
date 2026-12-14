@@ -359,6 +359,3 @@ DYLD_LIBRARY_PATH=$HOME/tmp/proj64_deplibs/python/lib \
   stored settings.
 - `docs/architecture/scene-app-data.md` -- how the settings are stored in the
   scene and applied at render time by the GUI, cuetty and Python alike.
-- `docs/architecture/umbreon-process-isolation.md` -- why umbreon renders
-  in-process, and the Electron-specific memory limits that do **not** apply to
-  a plain CLI process.
