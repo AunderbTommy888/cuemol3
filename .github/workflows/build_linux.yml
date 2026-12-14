@@ -321,10 +321,13 @@ jobs:
         # The checkout belongs to the runner user, not the container's root;
         # the build reads the commit id with git (version.hpp).
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        . "$GITHUB_WORKSPACE/build_scripts/deplibs.env"
         cd /tmp
-        curl -fsSL --retry 3 -o bison.tar.xz https://ftpmirror.gnu.org/gnu/bison/bison-3.8.2.tar.xz
+        curl -fsSL --retry 3 --connect-timeout 20 -o bison.tar.xz \
+          "${THIRDPARTY_MIRROR_URL}/bison-${BISON_VER}.tar.xz"
+        echo "${BISON_SHA256}  bison.tar.xz" | sha256sum -c -
         tar xJf bison.tar.xz
-        (cd bison-3.8.2 && ./configure --prefix=/usr/local && make -j4 && make install)
+        (cd "bison-${BISON_VER}" && ./configure --prefix=/usr/local && make -j4 && make install)
         curl -fsSL --retry 3 -o flex.tar.gz https://github.com/westes/flex/releases/download/v2.6.4/flex-2.6.4.tar.gz
         tar xzf flex.tar.gz
         # _GNU_SOURCE: glibc 2.28 declares reallocarray() only with it, and
