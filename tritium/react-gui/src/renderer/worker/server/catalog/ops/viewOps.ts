@@ -12,6 +12,7 @@ import {
   setViewXform,
 } from '@renderer/worker/server/services/view/viewXform'
 import { getSceneOrNull } from '@renderer/worker/server/services/helpers/sceneResolver'
+import { fitDistanceForSlab } from '@renderer/worker/server/services/view/framing'
 import { listSceneObjects } from '@renderer/worker/server/services/scene/listSceneObjects'
 import { focusMolSelection, framingTarget } from '@renderer/worker/server/services/select/focusMolSelection'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
@@ -145,7 +146,8 @@ export const setView = defineOp({
     '- `distance`: from the eye to the centre. And the centre itself.\n' +
     '- `fitSlab` sets the slab so every MolCoord object (or `objId`) is in it while keeping the ' +
     'centre and zoom as they are -- use it, not `focus_selection`, when only the clipping is ' +
-    'wrong.\n\n' +
+    'wrong. When that slab is deeper than twice the distance, it also moves the eye back to ' +
+    'half the slab (unless `distance` is given).\n\n' +
     'Give only what should change; with nothing given it just reports the current values.',
   params: {
     zoom: optional(real('New zoom in angstroms. Null leaves it.')),
@@ -177,12 +179,16 @@ export const setView = defineOp({
       return { ok: false, error: 'Give either slab or fitSlab, not both.' }
     }
     let slab = args.slab
+    let distance = args.distance
     if (args.fitSlab) {
       const fitted = fittedSlab(ctx, oc.sceneId, oc.viewId, args.objId)
       if (typeof fitted === 'string') return { ok: false, error: fitted }
       slab = fitted
+      // A fit also moves the camera back when the slab is too deep to fit in
+      // front of it, unless a distance was given.
+      if (distance === null) distance = fitDistanceForSlab(ctx, oc.viewId, slab)
     }
-    const anything = args.zoom !== null || slab !== null || args.distance !== null || args.center !== null || args.rotation !== null
+    const anything = args.zoom !== null || slab !== null || distance !== null || args.center !== null || args.rotation !== null
     if (anything) {
       const r = args.rotation
       const res = setViewXform(ctx, {
@@ -190,7 +196,7 @@ export const setView = defineOp({
         ...(r !== null ? { rotation: { a: r[0], x: r[1], y: r[2], z: r[3] } } : {}),
         ...(args.zoom !== null ? { zoom: args.zoom } : {}),
         ...(slab !== null ? { slab } : {}),
-        ...(args.distance !== null ? { distance: args.distance } : {}),
+        ...(distance !== null ? { distance } : {}),
         ...(args.center !== null ? { center: { x: args.center[0], y: args.center[1], z: args.center[2] } } : {}),
       })
       if (!res.ok) return { ok: false, error: 'The view could not be changed.' }

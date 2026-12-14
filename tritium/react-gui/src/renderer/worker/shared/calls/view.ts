@@ -24,6 +24,8 @@ import type {
 } from '@renderer/worker/server/services/view/viewProjection'
 import type {
   GetViewXformArgs,
+  NudgeViewXformArgs,
+  NudgeViewXformResult,
   RotateViewArgs,
   RotateViewResult,
   SetViewXformArgs,
@@ -45,6 +47,7 @@ export interface ViewCalls {
   setViewCenterMark:          { args: ViewCenterMarkArgs; result: ViewCenterMarkResult }
   getViewXform:               { args: GetViewXformArgs; result: ViewXformResult }
   setViewXform:               { args: SetViewXformArgs; result: SetViewXformResult }
+  nudgeViewXform:             { args: NudgeViewXformArgs; result: NudgeViewXformResult }
   rotateView:                 { args: RotateViewArgs; result: RotateViewResult }
   translateView:              { args: TranslateViewArgs; result: TranslateViewResult }
 }
@@ -61,6 +64,7 @@ export const VIEW_KEYS = [
   'setViewCenterMark',
   'getViewXform',
   'setViewXform',
+  'nudgeViewXform',
   'rotateView',
   'translateView',
 ] as const satisfies readonly (keyof ViewCalls)[]

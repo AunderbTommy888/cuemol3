@@ -1,6 +1,7 @@
 /**
  * @file renderer/worker/server/services/view/framing.test.ts
  * @description The principal-axes solver `orient` over several objects uses.
+ * Also the camera distance a fit writes with a deep slab (`fitDistanceForSlab`).
  *
  * `orientView` in C++ works on one molecule; across objects the moments are
  * diagonalised here. What must hold: the eigenvectors really are the
@@ -8,7 +9,20 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { symmetricEigen } from './framing'
+import { fitDistanceForSlab, symmetricEigen } from './framing'
+import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
+
+describe('fitDistanceForSlab', () => {
+  // A fit moves the camera back only when the slab it writes is deeper than
+  // twice the distance (the front plane would be behind the camera), never
+  // closer; a fit that leaves the clip alone leaves the camera alone too.
+  it('asks for half the slab only when the slab does not fit in front of the camera', () => {
+    const ctx = { sceMgr: { getView: () => ({ distance: 200 }) } } as unknown as WorkerContext
+    expect(fitDistanceForSlab(ctx, 1, 400)).toBeNull()
+    expect(fitDistanceForSlab(ctx, 1, 900)).toBe(450)
+    expect(fitDistanceForSlab(ctx, 1, null)).toBeNull()
+  })
+})
 
 describe('symmetricEigen', () => {
   it('returns eigenpairs of a symmetric matrix', () => {

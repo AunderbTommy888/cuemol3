@@ -41,6 +41,12 @@ export interface DragNumericFieldProps {
      */
     pxPerStep?: number;
     /**
+     * Reverse the body drag: dragging right lowers the value. For a field whose
+     * source has that feel (the UXP fakedial zoom / slab wheels). The arrows
+     * and the text entry are not reversed: `>` still raises the value.
+     */
+    invertDrag?: boolean;
+    /**
      * Fine drag snap (Shift). Defaults to `step / 10`. Set explicitly when the
      * fine granularity is not a 10th of `step` (e.g. `step` 0.05, `fineSnap`
      * 0.01). Also drives the stored-value quantization and default display
@@ -155,6 +161,7 @@ export interface DragCallbacks {
     fineStep: number;
     coarseStep: number;
     realtime: boolean;
+    invertDrag: boolean;
     onDragStart?: () => void;
     onDragCancel?: () => void;
 }

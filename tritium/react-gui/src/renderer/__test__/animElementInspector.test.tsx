@@ -406,7 +406,7 @@ describe("AnimElementInspector realtime timing", () => {
     act(() => seg.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })));
     act(() => {
       const ev = new MouseEvent("mousemove");
-      Object.defineProperty(ev, "movementX", { value: 20, configurable: true }); // +5 s
+      Object.defineProperty(ev, "movementX", { value: 24, configurable: true }); // 4 px of play, then +5 s
       document.dispatchEvent(ev);
     });
     await flushPromises();
@@ -550,7 +550,7 @@ describe("AnimElementInspector failure policy and Relative-to", () => {
     act(() => seg.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })));
     act(() => {
       const ev = new MouseEvent("mousemove");
-      Object.defineProperty(ev, "movementX", { value: 20, configurable: true });
+      Object.defineProperty(ev, "movementX", { value: 24, configurable: true }); // 4 px of play, then +5 s
       document.dispatchEvent(ev);
     });
     expect(field.querySelector(".h3-form-time-segs")?.textContent).toBe("0:06.000");

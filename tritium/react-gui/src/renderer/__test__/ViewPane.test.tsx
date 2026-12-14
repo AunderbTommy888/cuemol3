@@ -4,7 +4,8 @@
  * Contract pinned here:
  *   1. renders the four sections (Rotation / Translation / Zoom-Slab / Projection)
  *   2. fetches the view transform on mount (getViewXform)
- *   3. a Zoom step commits an ABSOLUTE value via setViewXform
+ *   3. a Slab drag is RELATIVE (nudgeViewXform, added to the view's real
+ *      value) and runs the UXP way: dragging right lowers the slab
  *   4. a RotX step commits a RELATIVE rotation via rotateView (delta from 0)
  *   5. a TraX step applies a RELATIVE camera-pan via translateView (UXP wheel
  *      parity), not an absolute setViewXform center
@@ -107,9 +108,22 @@ describe('ViewPane', () => {
         expect(cm.invokeService).toHaveBeenCalledWith('getViewXform', { viewId: 7 })
     })
 
-    it('commits an absolute Zoom value via setViewXform', () => {
-        pressStepArrow(rightArrow(view.container, 'Zoom'))
-        expect(cm.invokeService).toHaveBeenCalledWith('setViewXform', { viewId: 7, zoom: 51 })
+    it('sends a Slab drag to the right as a negative nudge (UXP slabView(-del))', () => {
+        const body = fieldRow(view.container, 'Slab').querySelector('.h3-form-drag') as HTMLElement
+        act(() => {
+            body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+        })
+        act(() => {
+            // 4 px of play, then 3 px of travel at 1 unit / px.
+            const ev = new MouseEvent('mousemove')
+            Object.defineProperty(ev, 'movementX', { value: 7, configurable: true })
+            document.dispatchEvent(ev)
+        })
+        act(() => {
+            document.dispatchEvent(new MouseEvent('mouseup'))
+        })
+        expect(cm.invokeService).toHaveBeenCalledWith('nudgeViewXform', { viewId: 7, slab: -3 })
+        expect(cm.invokeService).not.toHaveBeenCalledWith('setViewXform', expect.objectContaining({ slab: expect.anything() }))
     })
 
     it('commits a relative RotX rotation via rotateView', () => {

@@ -59,14 +59,23 @@ export function useDragValue(
         // stopped being perceptible at all: it snapped to values the drag was
         // already flying past.
         const fine = e.shiftKey;
+        const rate =
+            (fine ? d.valuePerPx / SNAP_FACTOR : d.valuePerPx) *
+            (cbRef.current.invertDrag ? -1 : 1);
         d.accumPx += e.movementX;
-        d.accumValue +=
-            e.movementX * (fine ? d.valuePerPx / SNAP_FACTOR : d.valuePerPx);
         onFineDragChange(fine);
 
-        if (!d.crossed) {
+        if (d.crossed) {
+            d.accumValue += e.movementX * rate;
+        } else {
             if (Math.abs(d.accumPx) <= DRAG_THRESHOLD_PX) return;
             d.crossed = true;
+            // The play before the threshold is not travel: only what went past
+            // it moves the value, so the value leaves its start smoothly
+            // instead of jumping by the play. What went past is kept (not
+            // zeroed), or a fast first move would be lost whole.
+            d.accumValue =
+                (d.accumPx - Math.sign(d.accumPx) * DRAG_THRESHOLD_PX) * rate;
             setMode('dragging');
             // Realtime: announce the drag start before the first onChange so
             // the parent can snapshot the pre-drag value for a single commit.

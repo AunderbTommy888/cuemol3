@@ -170,7 +170,7 @@ describe('TimeValue editor realtime protocol', () => {
       '.insp-generic-detail-editor [data-unit="s"]',
     ) as HTMLElement
     act(() => seg.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })))
-    moveBy(20) // +5 s: 1050 ms -> 6050 ms, which LScrTime writes as "6.50"
+    moveBy(24) // 4 px of play, then +5 s: 1050 ms -> 6050 ms, which LScrTime writes as "6.50"
     expect(onSetValue).toHaveBeenCalledWith('start', 'object<TimeValue>', '6.50', { mode: 'preview' })
     act(() => document.dispatchEvent(new MouseEvent('mouseup')))
     expect(onSetValue).toHaveBeenLastCalledWith('start', 'object<TimeValue>', '6.50', {
