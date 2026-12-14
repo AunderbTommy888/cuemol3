@@ -35,9 +35,10 @@
   - View pane の Zoom / Slab に `Slab caps` のスイッチ (scene の `clip_cap`、`features/molview/useSceneClipCap`)。
     slab を狭めて切り口が見えたときに探す場所なので、Slab の行の下に置く。scene の `clip_cap` の変更 (undo や
     console) を event で拾って表示を合わせる。書き込みは 1 回の undo。
-  - 3 つの renderer の inspector の主な section (`dsurface` の Surface、`molsurf` の MolSurf、`isosurf` の Isosurf) に、
-    蓋の行を足す (`schema/shared/clipCap.ts` の `clipCapRows`): `Clip cap` (Solid color / Same as surface / Off)、
-    `Cap color` (Solid color のときだけ)、`Cap grid` (Same as surface のときだけ、0.1〜10 Å)。scene のスイッチが
+  - inspector の共通の Basic settings (`Opacity` の後) に蓋の行がある (`schema/shared/clipCap.ts` の
+    `CLIP_CAP_ROWS`、原子・tube の蓋と共通。蓋のプロパティを持たない renderer では行が落ちる):
+    `Clip cap` (Solid color / Same as surface / Off)、
+    `Clip cap color` (Solid color のときだけ)、`Clip cap grid` (Same as surface のときだけ、0.1〜10 Å)。scene のスイッチが
     off の間も編集できる (効くのは on の間)。
 - **ChX console**: `surface cap true|false [offset d] [subdivision s] [mesh true|false]` が scene の `clip_cap` を書く
   ([console-chimerax-dialect](console-chimerax-dialect.md))。
