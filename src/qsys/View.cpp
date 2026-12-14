@@ -200,7 +200,11 @@ void View::setZoom(double f)
 
 void View::setSlabDepth(double d)
 {
-  d = qlib::trunc(d, 0.1, getViewDist()*2.0);
+  // Not limited by the view distance: a slab deeper than twice the distance
+  // only has its front plane stopped at the camera (GUIView::computeSlabPlanes).
+  // The camera's own range (Camera::setSlabDepth) is the one limit.
+  if (d < 0.1)
+    d = 0.1;
 
   if ( qlib::isNear4<double>(m_curcam.getSlabDepth(), d) ) {
     // not changed from the previous value
@@ -252,7 +256,13 @@ void View::fitToBox(const qlib::Vector4D &vmin, const qlib::Vector4D &vmax)
   const double mx = bbox.vend.x() - bbox.vstart.x();
   const double my = bbox.vend.y() - bbox.vstart.y();
   setZoom(qlib::max(FIT_MIN_ZOOM, mx / my > fasp ? mx / fasp : my));
-  setSlabDepth(bbox.vend.z() - bbox.vstart.z());
+
+  // The camera has to stand in front of the whole box: move it back when the
+  // box is deeper than twice the distance (never closer, that is the user's).
+  const double depth = bbox.vend.z() - bbox.vstart.z();
+  if (depth > getViewDist() * 2.0)
+    setViewDist(depth / 2.0);
+  setSlabDepth(depth);
 }
 
 void View::setViewCenter(const qlib::Vector4D &pos)

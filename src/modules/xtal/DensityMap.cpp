@@ -813,17 +813,16 @@ void DensityMap::fitView(const qsys::ViewPtr &pView, bool dummy) const
   pView->setZoom(qlib::max(qsys::View::FIT_MIN_ZOOM, zoom));
 
   double sd = qlib::abs(ecboxen.z()-ecboxst.z());
+
+  // The camera has to stand in front of the whole box (as View::fitToBox).
+  // Before the slab test below: the slab may already be deeper than the box
+  // with the camera still too close.
+  if (sd > pView->getViewDist()*2)
+    pView->setViewDist(sd/2);
+
   if (pView->getSlabDepth()>sd)
     return;
-  
-  if (pView->getViewDist()*2>sd)
-    pView->setSlabDepth(sd);
-  else {
-    // slab depth is wider than the view distance
-    // --> have to change the view distance to enough accomodate the slab depth
-    pView->setViewDist(sd/2);
-    pView->setSlabDepth(sd);
-  }
+  pView->setSlabDepth(sd);
 
 }
 

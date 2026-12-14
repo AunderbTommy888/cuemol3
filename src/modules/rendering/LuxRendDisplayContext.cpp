@@ -146,7 +146,10 @@ void LuxRendDisplayContext::writeHeader()
 
   ps.format(scmt_pers+"LookAt 0 0 %f 0 0 0 0 1 0\n", m_dViewDist);
   ps.format(scmt_pers+"Camera \"perspective\" \"float fov\" [%f]\n", fov);
-  ps.format(scmt_pers+"      \"float hither\" [%f]\n", m_dViewDist-m_dSlabDepth/2.0);
+  // A slab deeper than twice the distance would put the near plane behind
+  // the camera: stop it there, as the interactive view does.
+  ps.format(scmt_pers+"      \"float hither\" [%f]\n",
+            qlib::max(0.1, m_dViewDist-m_dSlabDepth/2.0));
 
   ps.format(scmt_orth+"LookAt 0 0 %f 0 0 0 0 1 0\n", m_dSlabDepth/2.0);
   ps.format(scmt_orth+"Camera \"orthographic\"\n");

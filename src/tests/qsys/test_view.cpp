@@ -84,12 +84,15 @@ TEST(ViewTest, SlabDepthClampedToMinimum)
     EXPECT_GE(v.getSlabDepth(), 0.1);
 }
 
-TEST(ViewTest, SlabDepthClampedToMaximum)
+// The slab is not limited by the view distance (the projection stops the
+// front plane at the camera instead), and writing it leaves the distance alone.
+TEST(ViewTest, SlabDepthIsNotLimitedByViewDist)
 {
     qsys::TTYView v;
-    double maxSlab = v.getViewDist() * 2.0;
-    v.setSlabDepth(maxSlab * 10.0);
-    EXPECT_LE(v.getSlabDepth(), maxSlab);
+    const double dist = v.getViewDist();
+    v.setSlabDepth(dist * 5.0);
+    EXPECT_DOUBLE_EQ(v.getSlabDepth(), dist * 5.0);
+    EXPECT_DOUBLE_EQ(v.getViewDist(), dist);
 }
 
 // --- Quaternion normalization in setRotQuat ---
@@ -508,8 +511,11 @@ TEST(ViewAnimTimerTest, SetCameraAnimInterpolatesOverHalfSecond)
     qsys::TTYView v;
     v.setZoom(100.0);
 
+    // The view distance moves with the rest: the destination may stand
+    // farther back to see a deep slab.
     qsys::CameraPtr pDest(MB_NEW qsys::Camera());
     pDest->setZoom(200.0);
+    pDest->setCamDist(600.0);
     v.setCameraAnim(pDest, true);
 
     tickTimerAt(1 * ONE_MS_NS);
@@ -521,6 +527,7 @@ TEST(ViewAnimTimerTest, SetCameraAnimInterpolatesOverHalfSecond)
 
     tickTimerAt(600 * ONE_MS_NS);
     EXPECT_NEAR(v.getZoom(), 200.0, 1e-9);
+    EXPECT_NEAR(v.getViewDist(), 600.0, 1e-9);
 }
 
 TEST(ViewMomentumScrollTest, SetupXYReturnsNanoSeconds)
@@ -639,4 +646,24 @@ TEST(ViewFitToBoxTest, FramesTheBoxByTheWiderAxisForTheAspect)
     // An empty box leaves the view alone.
     v.fitToBox(Vector4D(1, 0, 0), Vector4D(0, 0, 0));
     EXPECT_DOUBLE_EQ(v.getZoom(), 50.0);
+}
+
+// A box deeper than twice the view distance does not fit in front of the
+// camera: the fit moves the camera back to half the depth. A box that fits
+// leaves the distance where it is, also when the camera is farther than needed.
+TEST(ViewFitToBoxTest, MovesTheCameraBackForADeepBox)
+{
+    qsys::TTYView v;
+    v.setViewSize(200, 100);
+    const double dist0 = v.getViewDist();
+
+    v.fitToBox(Vector4D(0, 0, 0), Vector4D(100, 100, dist0));
+    EXPECT_DOUBLE_EQ(v.getViewDist(), dist0);
+
+    v.fitToBox(Vector4D(0, 0, 0), Vector4D(100, 100, dist0 * 6.0));
+    EXPECT_DOUBLE_EQ(v.getViewDist(), dist0 * 3.0);
+    EXPECT_DOUBLE_EQ(v.getSlabDepth(), dist0 * 6.0);
+
+    v.fitToBox(Vector4D(0, 0, 0), Vector4D(100, 100, dist0));
+    EXPECT_DOUBLE_EQ(v.getViewDist(), dist0 * 3.0);
 }
