@@ -10,6 +10,8 @@
  *   - rotateView forwards (rotX, rotY, rotZ) to view.rotateView (relative)
  *   - translateView forwards (dx, dy, dz) to view.translateViewDrag (dragging)
  *     or view.translateView (commit) and returns the resulting center
+ *   - nudgeViewXform adds to the value the view holds and returns what it
+ *     holds after the write (the view's own limits applied)
  *   - missing view -> { ok: false }
  */
 
@@ -17,7 +19,7 @@ import { describe, it, expect, vi } from 'vitest'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
 import { services } from '@renderer/worker/server/services/view/view.service'
 
-const { getViewXform, setViewXform, rotateView, translateView } = services
+const { getViewXform, setViewXform, nudgeViewXform, rotateView, translateView } = services
 
 function makeView() {
     const setZoom = vi.fn()
@@ -142,8 +144,9 @@ describe('viewXform.setViewXform', () => {
 
 describe('viewXform.setViewXform restoring a camera', () => {
     it('writes the rotation, then the distance before the slab', () => {
-        // C++ View::setSlabDepth clamps the slab to twice the distance in
-        // force, so a far camera written slab first would lose part of it.
+        // The slab no longer depends on the distance in C++, but a camera is
+        // still written in one fixed order (rotation, center, distance, slab,
+        // zoom), the order PyMOL's set_view relies on.
         const order: string[] = []
         const view = {
             setRotQuat: (q: { a: number; x: number; y: number; z: number }) => order.push(`rot ${q.a} ${q.x} ${q.y} ${q.z}`),
@@ -165,6 +168,24 @@ describe('viewXform.setViewXform restoring a camera', () => {
             zoom: 10,
         })
         expect(order).toEqual(['rot 1 0 0 0', 'center', 'distance 800', 'slab 1000', 'zoom 10'])
+    })
+})
+
+describe('viewXform.nudgeViewXform', () => {
+    // The View pane drags through this: each frame starts from the real value,
+    // so a limit the view applies is what the field shows at once, and travel
+    // past it is not piled up.
+    it('adds to the real value and returns the value after the view limits it', () => {
+        let slab = 9990
+        const view = {
+            zoom: 50,
+            distance: 200,
+            get slab() { return slab },
+            set slab(v: number) { slab = Math.min(v, 10000) },
+        }
+        const res = nudgeViewXform(makeCtx(view), { viewId: 7, slab: 25 })
+        expect(res).toEqual({ ok: true, zoom: 50, slab: 10000, distance: 200 })
+        expect(nudgeViewXform(makeCtx(view), { viewId: 7, slab: -5 }).slab).toBe(9995)
     })
 })
 

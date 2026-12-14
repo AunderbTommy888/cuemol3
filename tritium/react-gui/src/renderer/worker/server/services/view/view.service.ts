@@ -10,7 +10,7 @@
 import { getLabelDefaults, setLabelDefaults } from './labelDefaults';
 import { getViewInputParams, setGpuPickEnabled, setViewInputParams } from './viewInputParams';
 import { getViewCenterMark, getViewProjection, setViewCenterMark, setViewProjection } from './viewProjection';
-import { getViewXform, rotateView, setViewXform, translateView } from './viewXform';
+import { getViewXform, nudgeViewXform, rotateView, setViewXform, translateView } from './viewXform';
 
 export const services = {
     getLabelDefaults,
@@ -24,6 +24,7 @@ export const services = {
     setViewCenterMark,
     getViewXform,
     setViewXform,
+    nudgeViewXform,
     rotateView,
     translateView,
 };

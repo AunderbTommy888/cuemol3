@@ -20,7 +20,7 @@ import type { CmdContext, CmdOutcome, PymCommand } from './types'
 import { ALL, OWNED, formatNameList, isDefaulted, moleculeSelections, molecules, renderersOf, resolveObjects, resolveRenderers, readShown, runOp, setVisible, toNumber, writeShown } from './helpers'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
 import { camToPymol, formatViewMatrix, matrixToQuat, parseViewMatrix, pymolToCam } from './viewMatrix'
-import { framingOf, principalAxes } from '@renderer/worker/server/services/view/framing'
+import { fitDistanceForSlab, framingOf, principalAxes } from '@renderer/worker/server/services/view/framing'
 import type { AtomTarget } from '@renderer/worker/server/services/view/framing'
 import { isMoleculeClass } from '@renderer/worker/shared/objectClasses'
 import { interpretShortcut } from '@plugins/console/worker/dialect-api'
@@ -126,7 +126,7 @@ async function fitTo(
   if (mode === 'center') return moveCamera(ctx, cc, { center: framing.center })
   // PyMOL clips at the targets' bounding sphere, not their depth: what is
   // around a flat ligand (oriented face-on) stays in view.
-  return moveCamera(ctx, cc, { center: framing.center, zoom: framing.zoom + 2 * buffer, slab: framing.diameter + 2 * buffer })
+  return fitCamera(ctx, cc, { center: framing.center, zoom: framing.zoom + 2 * buffer, slab: framing.diameter + 2 * buffer })
 }
 
 
@@ -137,6 +137,14 @@ interface ViewChange {
   distance?: number
   slab?: number
   zoom?: number
+}
+
+/**
+ * Frame the view: `moveCamera`, with the camera moved back when the slab
+ * written is too deep to fit in front of it (`fitDistanceForSlab`).
+ */
+function fitCamera(ctx: WorkerContext, cc: CmdContext, change: { center: [number, number, number]; zoom: number; slab: number }): Promise<CmdOutcome> {
+  return moveCamera(ctx, cc, { ...change, distance: fitDistanceForSlab(ctx, cc.viewId, change.slab) ?? undefined })
 }
 
 /** Move the camera through `set_view`, every field not given left as it is. */
@@ -237,7 +245,7 @@ const orient: PymCommand = {
     // Framed in the new direction, as orientView fits after turning.
     const framing = framingOf(ctx, cc.sceneId, cc.viewId, t.atoms, t.maps, ANY_OBJECT)
     if (!framing) return { ok: true }
-    return moveCamera(ctx, cc, { center: framing.center, zoom: framing.zoom, slab: framing.diameter })
+    return fitCamera(ctx, cc, { center: framing.center, zoom: framing.zoom, slab: framing.diameter })
   },
 }
 

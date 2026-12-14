@@ -83,6 +83,14 @@ function moveBy(movementX: number, mods: { shiftKey?: boolean; ctrlKey?: boolean
     })
 }
 
+/**
+ * Move through the play before the drag threshold (4 px), which is not travel:
+ * a measured move made after it counts in full.
+ */
+function passThePlay(direction: 1 | -1 = 1) {
+    moveBy(4 * direction)
+}
+
 function mouseUp() {
     act(() => {
         document.dispatchEvent(new MouseEvent('mouseup'))
@@ -214,6 +222,7 @@ describe('DragNumericField', () => {
         // -40px * (0.1 / 8) = -0.5 -> 0.5.
         render({ value: 1.0, step: 0.1, onChange })
         mouseDownBody()
+        passThePlay(-1)
         moveBy(-40)
         expect(onChange).toHaveBeenLastCalledWith(0.5)
         mouseUp()
@@ -266,6 +275,7 @@ describe('DragNumericField', () => {
         // what makes a fine value reachable rather than skipped over.
         render({ value: 1.0, step: 0.1, onChange })
         mouseDownBody()
+        passThePlay()
         moveBy(70, { shiftKey: true })
         expect(onChange).toHaveBeenLastCalledWith(1.09)
         mouseUp()
@@ -277,6 +287,7 @@ describe('DragNumericField', () => {
         // goes up: 40px slow (+0.05) then 40px fast (+0.5) = 1.55 -> snap 0.1.
         render({ value: 1.0, step: 0.1, onChange })
         mouseDownBody()
+        passThePlay()
         moveBy(40, { shiftKey: true })
         moveBy(40)
         expect(onChange).toHaveBeenLastCalledWith(1.6)
@@ -542,6 +553,7 @@ describe('DragNumericField', () => {
         render({ value: 0, min: 0, max: 10, step: 0.1, onChange })
         giveRootWidth(200)
         mouseDownBody()
+        passThePlay()
         moveBy(150)
         expect(onChange).toHaveBeenLastCalledWith(10)
         mouseUp()
@@ -554,6 +566,7 @@ describe('DragNumericField', () => {
         render({ value: 0, min: 0, max: 1, step: 0.01, onChange: onOpacity })
         giveRootWidth(200)
         mouseDownBody()
+        passThePlay()
         moveBy(75) // half of the 150px sweep
         expect(onOpacity).toHaveBeenLastCalledWith(0.5)
         mouseUp()
@@ -562,6 +575,7 @@ describe('DragNumericField', () => {
         render({ value: 0, min: 0, max: 100, step: 1, onChange: onPercent })
         giveRootWidth(200)
         mouseDownBody()
+        passThePlay()
         moveBy(75)
         expect(onPercent).toHaveBeenLastCalledWith(50)
         mouseUp()
@@ -573,6 +587,7 @@ describe('DragNumericField', () => {
         render({ value: 0, step: 1, onChange })
         giveRootWidth(200)
         mouseDownBody()
+        passThePlay()
         moveBy(8)
         expect(onChange).toHaveBeenLastCalledWith(1)
         mouseUp()
@@ -587,9 +602,46 @@ describe('DragNumericField', () => {
         render({ value: 1, min: -100, max: 100, step: 1, pxPerStep: 1, onChange })
         giveRootWidth(200)
         mouseDownBody()
+        passThePlay()
         moveBy(5)
         expect(onChange).toHaveBeenLastCalledWith(6)
         mouseUp()
+    })
+
+    // The play before the threshold must not land on the value: the value
+    // leaves its start smoothly. What goes past it in the same move is kept,
+    // or a fast first move would be lost whole.
+    it('moves by the travel past the play only, also when one move crosses it', () => {
+        const onChange = vi.fn()
+        render({ value: 10, min: -100, max: 100, step: 1, pxPerStep: 1, onChange })
+        mouseDownBody()
+        moveBy(3)
+        moveBy(2) // crosses at 5 px: 1 px past the play
+        expect(onChange).toHaveBeenLastCalledWith(11)
+        mouseUp()
+
+        mouseDownBody()
+        moveBy(24) // one fast move: 20 px past the play
+        expect(onChange).toHaveBeenLastCalledWith(30)
+        mouseUp()
+    })
+
+    it('invertDrag reverses the body drag but not the arrows', () => {
+        const onChange = vi.fn()
+        render({ value: 10, min: -100, max: 100, step: 1, pxPerStep: 1, invertDrag: true, onChange })
+        mouseDownBody()
+        passThePlay()
+        moveBy(5)
+        expect(onChange).toHaveBeenLastCalledWith(5)
+        mouseUp()
+
+        onChange.mockClear()
+        const [, right] = getArrows()
+        arrowMouseDown(right)
+        act(() => {
+            document.dispatchEvent(new MouseEvent('mouseup'))
+        })
+        expect(onChange).toHaveBeenCalledWith(11)
     })
 
     // --- Keyboard field-to-field entry (onCommitNext / onCommitPrev / focusEdit) ---

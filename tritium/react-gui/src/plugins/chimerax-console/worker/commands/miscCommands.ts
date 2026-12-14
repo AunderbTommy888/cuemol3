@@ -10,6 +10,7 @@ import { chxCommand, isChxCommand } from '../cli/command'
 import type { ChxCommand } from '../cli/command'
 import { resolveWords, usageOf } from '../cli/syntax'
 import { framingOf } from '../camera'
+import { fitDistanceForSlab } from '@renderer/worker/server/services/view/framing'
 import { readSpec, runOp, targetsOf, wholeMapsOf } from '../display'
 import { unsupported, warnIgnored } from './warn'
 import { recallView } from './viewCommands'
@@ -67,8 +68,9 @@ const view = chxCommand({
     const framing = framingOf(ctx, cc.sceneId, cc.viewId, found.targets, maps)
     if (!framing) return { ok: false, error: 'Error: view: nothing to show' }
     // Every argument of set_view is given: one left out reaches the op as undefined, not null.
+    const slab = args.clip === 'false' ? null : framing.slab
     const res = await runOp(ctx, cc, 'set_view', {
-      zoom: framing.zoom, slab: args.clip === 'false' ? null : framing.slab, distance: null, center: framing.center, rotation: null, fitSlab: null, objId: null,
+      zoom: framing.zoom, slab, distance: fitDistanceForSlab(ctx, cc.viewId, slab), center: framing.center, rotation: null, fitSlab: null, objId: null,
     })
     return res.ok ? { ok: true } : res
   },

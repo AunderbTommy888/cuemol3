@@ -435,20 +435,22 @@ describe('TimeField expression editor', () => {
 })
 
 describe('TimeField drag', () => {
+    // The first 4 px are the play before the drag threshold and do not move
+    // the value, so each measured move adds 4 px to the travel it counts.
     it('scrubs the segment under the pointer by its unit (4 px per unit)', () => {
         const spies = mount(1500)
         mouseDown(seg('ms'))
-        mouseMove(20)
+        mouseMove(24)
         mouseUp()
         expect(spies.onRelease).toHaveBeenLastCalledWith(1505)
 
         mouseDown(seg('s'))
-        mouseMove(20)
+        mouseMove(24)
         mouseUp()
         expect(spies.onRelease).toHaveBeenLastCalledWith(6505)
 
         mouseDown(seg('m'))
-        mouseMove(20)
+        mouseMove(24)
         mouseUp()
         expect(spies.onRelease).toHaveBeenLastCalledWith(306505)
         expect(spies.onRelease).toHaveBeenCalledTimes(3)
@@ -457,12 +459,12 @@ describe('TimeField drag', () => {
     it('Shift scrubs at a tenth of the rate in tenth steps; Ctrl snaps to ten units', () => {
         const spies = mount(1500)
         mouseDown(seg('s'))
-        mouseMove(20, { shiftKey: true }) // 20 px * 25 ms = 500 ms, snapped to 100 ms
+        mouseMove(24, { shiftKey: true }) // 20 px past the play * 25 ms = 500 ms, snapped to 100 ms
         mouseUp()
         expect(spies.onRelease).toHaveBeenLastCalledWith(2000)
 
         mouseDown(seg('s'))
-        mouseMove(40, { ctrlKey: true }) // 10 s, snapped to 10 s
+        mouseMove(44, { ctrlKey: true }) // 10 s, snapped to 10 s
         mouseUp()
         expect(spies.onRelease).toHaveBeenLastCalledWith(12000)
     })
@@ -470,7 +472,7 @@ describe('TimeField drag', () => {
     it('snaps the delta, not the value, so the other segments are kept', () => {
         const spies = mount(2345)
         mouseDown(seg('s'))
-        mouseMove(20)
+        mouseMove(24)
         mouseUp()
         expect(spies.onRelease).toHaveBeenCalledWith(7345)
         expect(segsText()).toBe('0:07.345')
@@ -495,7 +497,7 @@ describe('TimeField drag', () => {
         mouseMove(5)
         expect(spies.onDragStart).toHaveBeenCalledTimes(1)
         expect(fieldRoot().classList.contains('is-dragging')).toBe(true)
-        mouseMove(12)
+        mouseMove(16)
         mouseUp()
         expect(spies.onDragStart).toHaveBeenCalledTimes(1)
         expect(spies.onRelease).toHaveBeenCalledTimes(1)
@@ -515,7 +517,7 @@ describe('TimeField drag', () => {
     it.each([true, false])('losing pointer lock (Esc) abandons the drag, realtime=%s', (realtime) => {
         const spies = mount(1500, { realtime })
         mouseDown(seg('s'))
-        mouseMove(20)
+        mouseMove(24)
         expect(spies.onChange).toHaveBeenCalledWith(6500)
         act(() => {
             document.dispatchEvent(new Event('pointerlockchange'))

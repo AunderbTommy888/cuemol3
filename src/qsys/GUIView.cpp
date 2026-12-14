@@ -147,6 +147,23 @@ void GUIView::computeSlabPlanes(double dist, double slabdepth, bool bPickProj,
     slabfar = bPickProj ? std::max(fogfar, slabnear + 0.1) : dist + slabdepth;
 }
 
+qlib::Matrix4D GUIView::computeProjMat(double dist, double slabdepth, double zoom,
+                                       double fasp, bool bPerspec, bool bPickProj,
+                                       double farFactor /*= 1.0*/)
+{
+    double slabnear, slabfar, fognear, fogfar;
+    computeSlabPlanes(dist, slabdepth, bPickProj, slabnear, slabfar, fognear, fogfar);
+    if (!bPickProj) {
+        if (slabdepth <= 0.1) slabdepth = 0.1;
+        slabfar = std::max(dist + slabdepth * farFactor, slabnear + 0.1);
+    }
+
+    const double vw = zoom / 2.0;
+    if (bPerspec)
+        return DisplayContext::makePersProjMat(vw, fasp, slabnear, slabfar, dist);
+    return DisplayContext::makeOrthoProjMat(vw, fasp, slabnear, slabfar);
+}
+
 // setup the projection matrix
 void GUIView::setUpProjMat(int cx, int cy)
 {
@@ -169,7 +186,6 @@ void GUIView::setUpProjMat(int cx, int cy)
     setFogColorImpl(pdc);
 
     // MB_DPRINTLN("Zoom=%f", zoom);
-    double vw = zoom / 2.0f;
     double fasp = (cy > 0) ? (double)cx / (double)cy : 1.0;
 
     // MB_DPRINTLN("OcView.setUpProjMat> CX=%d, CY=%d, Vw=%f, Fasp=%f", cx, cy, vw, fasp);
@@ -188,12 +204,8 @@ void GUIView::setUpProjMat(int cx, int cy)
     }
 
     // Setup projection matrix
-    Matrix4D projMat;
-    if (isPerspec()) {
-        projMat = DisplayContext::makePersProjMat(vw, fasp, slabnear, slabfar, dist);
-    } else {
-        projMat = DisplayContext::makeOrthoProjMat(vw, fasp, slabnear, slabfar);
-    }
+    Matrix4D projMat = computeProjMat(dist, (double)getSlabDepth(), zoom, fasp,
+                                      isPerspec(), m_bPickProj);
 
     // Temporal-jitter sub-pixel offset (no-op when m_jitterPxX/Y are 0). Shift
     // the projection by a fraction of a pixel in NDC. For perspective this is a
@@ -1105,24 +1117,14 @@ LString GUIView::hitTestPolygon(qlib::LByteArrayPtr pPts, bool bNearest)
 
 qlib::LScrVector4D GUIView::projToScreen(const qlib::Vector4D &wpos)
 {
-    double slabdepth = getSlabDepth();
-    if (slabdepth <= 0.1) slabdepth = 0.1;
-
-    const double zoom = getZoom();
     const double dist = getViewDist();
-    const double slabnear = dist - slabdepth / 2.0;
-    const double slabfar = dist + slabdepth;
-    const double vw = zoom / 2.0;
     const double width = getWidth();
     const double height = getHeight();
     const double fasp = (height > 0.0) ? (width / height) : 1.0;
 
     // Projection + model-view, matching hitTestImpl (minus the pick matrix).
-    Matrix4D projmat;
-    if (isPerspec())
-        projmat = DisplayContext::makePersProjMat(vw, fasp, slabnear, slabfar, dist);
-    else
-        projmat = DisplayContext::makeOrthoProjMat(vw, fasp, slabnear, slabfar);
+    const Matrix4D projmat =
+        computeProjMat(dist, getSlabDepth(), getZoom(), fasp, isPerspec(), false);
 
     Matrix4D mvmat;
     mvmat.translate(Vector4D(0, 0, -dist));
@@ -1159,30 +1161,13 @@ bool GUIView::hitTestImpl(gfx::DisplayContext *pdc, const Vector4D &parm, bool f
     HittestContext *phc = static_cast<HittestContext *>(pdc);
 
     // setUpHitProjMat(pdc, parm, far_factor);
-    double slabdepth = getSlabDepth();
-    if (slabdepth <= 0.1) slabdepth = 0.1;
-
-    const double zoom = getZoom();
-    const double dist = getViewDist();
-
-    const double slabnear = dist - slabdepth / 2.0f;
-    const double slabfar = dist + slabdepth * far_factor;
-    const double vw = zoom / 2.0;
     const double cx = convToBackingX(getWidth());
     const double cy = convToBackingY(getHeight());
     const double fasp = (cy > 0.0) ? cx / cy : 1.0;
 
-    MB_DPRINTLN("HitTestImpl> near=%f, far=%f, vw=%f, fasp=%f", slabnear, slabfar, vw,
-                fasp);
-
-    // Setup projection matrix
-    Matrix4D projmat;
-    if (isPerspec()) {
-        projmat = DisplayContext::makePersProjMat(vw, fasp, slabnear, slabfar, dist);
-        // projmat = DisplayContext::makeOrthoProjMat(vw, fasp, slabnear, slabfar);
-    } else {
-        projmat = DisplayContext::makeOrthoProjMat(vw, fasp, slabnear, slabfar);
-    }
+    // Setup projection matrix (the near clip as the display has it)
+    const Matrix4D projmat = computeProjMat(getViewDist(), getSlabDepth(), getZoom(),
+                                            fasp, isPerspec(), false, far_factor);
 
     /////
     // GLint viewport[4] = {0, 0, GLint(cx), GLint(cy)};

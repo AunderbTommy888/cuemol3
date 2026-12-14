@@ -200,6 +200,16 @@ public:
                                   double &slabnear, double &slabfar, double &fognear,
                                   double &fogfar);
 
+    /// Projection matrix of a camera, with the slab planes of computeSlabPlanes
+    /// (so the near clip never falls behind the camera, however deep the slab).
+    /// The one place the display, pick and screen-position projections are
+    /// built, so that they cannot disagree. farFactor scales how far behind
+    /// the centre the display far clip sits (in slab depths); the pick-pass
+    /// projection (bPickProj) ignores it. GL-free, unit-tested.
+    static qlib::Matrix4D computeProjMat(double dist, double slabdepth, double zoom,
+                                         double fasp, bool bPerspec, bool bPickProj,
+                                         double farFactor = 1.0);
+
     /// Map a hovered element to the pick texel it was drawn with: (1-based
     /// index of rendUid in rendTab, encodeHitName(atomId), encodeHitName(symmId)).
     /// Returns false when the element cannot be in the pick buffer (no atom, or

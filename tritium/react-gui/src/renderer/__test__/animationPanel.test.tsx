@@ -583,7 +583,7 @@ describe("AnimationPanel current-time field", () => {
     );
     const seg = timeField(container).querySelector('[data-unit="s"]') as HTMLElement;
     act(() => seg.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })));
-    moveBy(20); // 4 px per second -> +5 s
+    moveBy(24); // 4 px of play, then 4 px per second -> +5 s
     expect(fieldText(container)).toBe("0:05.000");
     expect(mockTransport.seek).not.toHaveBeenCalled();
     act(() => document.dispatchEvent(new MouseEvent("mouseup")));

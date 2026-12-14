@@ -52,12 +52,17 @@ export function useSegmentDrag(core: TimeCore): UseSegmentDragResult {
         if (!d) return;
         const mod = modifierOf(e);
         const rate = UNIT_MS[d.unit] / PX_PER_UNIT;
+        const msPerPx = mod === 'fine' ? rate / SNAP_FACTOR : rate;
         d.accumPx += e.movementX;
-        d.accumMs += e.movementX * (mod === 'fine' ? rate / SNAP_FACTOR : rate);
 
-        if (!d.crossed) {
+        if (d.crossed) {
+            d.accumMs += e.movementX * msPerPx;
+        } else {
             if (Math.abs(d.accumPx) <= DRAG_THRESHOLD_PX) return;
             d.crossed = true;
+            // Only what went past the play moves the value (as
+            // DragNumericField/useDragValue).
+            d.accumMs = (d.accumPx - Math.sign(d.accumPx) * DRAG_THRESHOLD_PX) * msPerPx;
             setMode('dragging');
             // Realtime: announce before the first onChange so the parent can
             // snapshot the pre-drag value for a single commit.

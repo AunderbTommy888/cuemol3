@@ -3,8 +3,8 @@
  * @description The camera ops PyMOL's view commands run.
  *
  * `set_view` must put back everything `get_view` printed: the rotation,
- * centre, distance, slab and zoom in one `set_view` (whose write order,
- * distance before slab, viewXformService.test.ts pins), and the projection
+ * centre, distance, slab and zoom in one `set_view` (whose write order
+ * viewXformService.test.ts pins), and the projection
  * through `set_projection`.
  * `zoom` on a selection must frame the atoms of every object it covers as
  * one set, without changing the molecules' own selection. `turn` turns the
@@ -59,6 +59,8 @@ vi.mock('@renderer/worker/server/services/view/framing', () => ({
     return { center: [1, 2, 3], zoom: 20, slab: 10, diameter: 12 }
   },
   principalAxes: () => null,
+  // Marks which slab the camera distance was asked for.
+  fitDistanceForSlab: (_ctx: unknown, _view: number, slab: number | null) => (slab === null ? null : slab * 10),
 }))
 
 import { VIEW_COMMANDS } from './viewCommands'
@@ -120,8 +122,10 @@ describe('view commands', () => {
     expect(res.ok).toBe(true)
     expect(framed).toEqual([[{ objId: 10, sel: 'resi 10:20' }, { objId: 11, sel: 'resi 10:20' }]])
     // One camera write; the molecules' own selection is not touched. buffer widens it a side.
+    // The distance is the one for the slab written (diameter + 2 * buffer = 16),
+    // not for the framing's depth (10): a deep enough slab moves the camera back.
     expect(ops).toEqual([
-      { name: 'set_view', args: expect.objectContaining({ center: [1, 2, 3], zoom: 24, slab: 16, rotation: null }) },
+      { name: 'set_view', args: expect.objectContaining({ center: [1, 2, 3], zoom: 24, slab: 16, distance: 160, rotation: null }) },
     ])
   })
 

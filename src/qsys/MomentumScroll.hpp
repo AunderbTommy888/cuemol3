@@ -273,9 +273,13 @@ namespace qsys {
 	// slab
         double snow = m_iniCam.getSlabDepth()*(1.0-xi) + m_destCam.getSlabDepth()*xi;
 
+        // distance (the destination may stand farther back, to see a deep slab)
+        double dnow = m_iniCam.getCamDist()*(1.0-xi) + m_destCam.getCamDist()*xi;
+
         m_pView->setViewCenterDrag(cen);
 	m_pView->setRotQuat(qnow);
 	m_pView->setZoom(znow);
+	m_pView->setViewDist(dnow);
 	m_pView->setSlabDepth(snow);
       }
 

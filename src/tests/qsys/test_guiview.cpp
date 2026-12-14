@@ -456,6 +456,62 @@ TEST(GUIViewTest, ComputeSlabPlanesPickClipsAtFogEnd)
     EXPECT_GT(pf, pn);
 }
 
+// --- Projection: one matrix for display, pick and screen positions ---
+
+// The slab may be deeper than twice the camera distance (the front plane would
+// fall behind the camera). The projection then stops the near clip at the
+// camera, the same in every user of the matrix; with a slab that fits, the
+// planes are plainly centre -/+ the slab.
+TEST(GUIViewTest, ComputeProjMatStopsNearClipAtCamera)
+{
+    using gfx::DisplayContext;
+    const double zoom = 100.0, fasp = 1.5;
+
+    // Fits: near = dist - slab/2, far = dist + slab.
+    {
+        const qlib::Matrix4D m =
+            qsys::GUIView::computeProjMat(200.0, 100.0, zoom, fasp, true, false);
+        EXPECT_TRUE(m.equals(
+            DisplayContext::makePersProjMat(zoom / 2.0, fasp, 150.0, 300.0, 200.0)));
+    }
+    // Deeper than 2 * dist: near stays at 0.1, perspective and orthographic.
+    {
+        const qlib::Matrix4D m =
+            qsys::GUIView::computeProjMat(200.0, 1000.0, zoom, fasp, true, false);
+        EXPECT_TRUE(m.equals(
+            DisplayContext::makePersProjMat(zoom / 2.0, fasp, 0.1, 1200.0, 200.0)));
+        const qlib::Matrix4D o =
+            qsys::GUIView::computeProjMat(200.0, 1000.0, zoom, fasp, false, false);
+        EXPECT_TRUE(
+            o.equals(DisplayContext::makeOrthoProjMat(zoom / 2.0, fasp, 0.1, 1200.0)));
+    }
+}
+
+// The screen position of a point uses that matrix: with the slab deeper than
+// twice the distance a point in front of the centre still lands where the
+// display draws it (a near clip behind the camera would flip the projection).
+TEST(GUIViewTest, ProjToScreenAgreesWithDisplayForDeepSlab)
+{
+    TestGUIView v;
+    v.setViewSize(300, 200);
+    v.setPerspec(true);
+    v.setViewDist(200.0);
+    v.setZoom(100.0);
+
+    const Vector4D pos(10.0, 5.0, 20.0);
+    v.setSlabDepth(100.0);
+    const qlib::Vector4D fit = v.projToScreen(pos);
+    // The camera's slab is set directly: the view's setter may limit it.
+    qsys::CameraPtr pCam = v.getCamera();
+    pCam->setSlabDepth(1000.0);
+    v.setCamera(pCam);
+    ASSERT_DOUBLE_EQ(v.getSlabDepth(), 1000.0);
+    const qlib::Vector4D deep = v.projToScreen(pos);
+
+    EXPECT_NEAR(deep.x(), fit.x(), 1.0e-6);
+    EXPECT_NEAR(deep.y(), fit.y(), 1.0e-6);
+}
+
 // --- Hover highlight: the outline tones follow the background lightness ---
 
 // The two outline tones lie on different surfaces (the outer one on the

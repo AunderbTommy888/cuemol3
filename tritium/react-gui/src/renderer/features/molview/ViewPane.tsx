@@ -19,7 +19,9 @@
  * release). Translation is also relative on drag -- a camera-pan via
  * `translateView` whose single-axis input couples all three world-center
  * components -- but its field shows the absolute center and a text-edit commit
- * sets the coordinate absolutely (see `TranslationField`). The Projection
+ * sets the coordinate absolutely (see `TranslationField`). Zoom / Slab / Dist
+ * work the same way: a drag adds to the view's real value, a typed value is
+ * absolute (see `ScalarCameraField`). The Projection
  * controls are driven by props sourced from `useActiveViewState` and written
  * through the existing view commands, so that hook stays the single source of
  * truth and the native menu stays in sync. See ADR-0025.
@@ -32,7 +34,7 @@ import { PaneSectionHeader } from '@renderer/shell/PaneSectionHeader'
 import { FieldSection, FieldGrid, FieldGridRow, DragNumericField, SwitchField, SelectField } from '@renderer/h3-kit/form'
 import type { DragNumericFieldHandle } from '@renderer/h3-kit/form'
 import type { ViewCenterMark } from '@shared/types/menuState'
-import { useViewXform, type CenterAxis } from './useViewXform'
+import { useViewXform, type CenterAxis, type ScalarField } from './useViewXform'
 import { useSceneClipCap } from './useSceneClipCap'
 import { useActiveViewValues } from '@renderer/state/activeView'
 import { useCommands } from '@renderer/commands/CommandRegistry'
@@ -162,6 +164,64 @@ const TranslationField: React.FC<{
     )
 }
 
+/**
+ * One scalar camera field (Zoom / Slab / Dist), split like `TranslationField`:
+ *   - a drag or an arrow press is relative (`onNudge`): each frame's value
+ *     delta is added to the value the view really holds, which comes back as
+ *     the displayed `value`. The view's own limits therefore show at once, and
+ *     nothing piles up past them (UXP fakedial `zoomView` / `slabView`).
+ *   - a text-edit commit sets the absolute value (`onSetAbsolute`).
+ * `invertDrag` reverses the body drag only (UXP zoom / slab wheels turn the
+ * other way from the dist wheel).
+ */
+const ScalarCameraField: React.FC<{
+    field: ScalarField
+    value: number
+    min: number
+    invertDrag?: boolean
+    disabled: boolean
+    onNudge: (field: ScalarField, delta: number) => void
+    onSetAbsolute: (v: number) => void
+    onBegin: () => void
+    onEnd: () => void
+}> = ({ field, value, min, invertDrag, disabled, onNudge, onSetAbsolute, onBegin, onEnd }) => {
+    const prevRef = useRef(value)
+    const draggingRef = useRef(false)
+    const finish = (): void => {
+        draggingRef.current = false
+        onEnd()
+    }
+    return (
+        <DragNumericField
+            value={value}
+            unit="A"
+            step={1}
+            pxPerStep={1}
+            decimals={0}
+            min={min}
+            invertDrag={invertDrag}
+            disabled={disabled}
+            realtime
+            onDragStart={() => {
+                draggingRef.current = true
+                prevRef.current = value
+                onBegin()
+            }}
+            onChange={(v) => {
+                if (!draggingRef.current) {
+                    onSetAbsolute(v)
+                    return
+                }
+                const delta = v - prevRef.current
+                prevRef.current = v
+                if (delta !== 0) onNudge(field, delta)
+            }}
+            onRelease={finish}
+            onDragCancel={finish}
+        />
+    )
+}
+
 export const ViewPane: React.FC<ViewPaneProps> = ({ collapsed, onToggleCollapse }) => {
     const { cm } = useCueMol()
     const { activeSceneId, activeMolViewId } = useActiveScene()
@@ -267,35 +327,29 @@ export const ViewPane: React.FC<ViewPaneProps> = ({ collapsed, onToggleCollapse 
                     <FieldSection title="Zoom / Slab">
                         <FieldGrid>
                             <FieldGridRow label="Zoom">
-                                <DragNumericField
+                                <ScalarCameraField
+                                    field="zoom"
                                     value={st?.zoom ?? 0}
-                                    unit="A"
-                                    step={1}
-                                    pxPerStep={1}
-                                    decimals={0}
                                     min={0.01}
+                                    invertDrag
                                     disabled={noView}
-                                    realtime
-                                    onDragStart={begin}
-                                    onChange={xform.setZoom}
-                                    onRelease={end}
-                                    onDragCancel={end}
+                                    onNudge={xform.nudge}
+                                    onSetAbsolute={xform.setZoom}
+                                    onBegin={begin}
+                                    onEnd={end}
                                 />
                             </FieldGridRow>
                             <FieldGridRow label="Slab">
-                                <DragNumericField
+                                <ScalarCameraField
+                                    field="slab"
                                     value={st?.slab ?? 0}
-                                    unit="A"
-                                    step={1}
-                                    pxPerStep={1}
-                                    decimals={0}
                                     min={0}
+                                    invertDrag
                                     disabled={noView}
-                                    realtime
-                                    onDragStart={begin}
-                                    onChange={xform.setSlab}
-                                    onRelease={end}
-                                    onDragCancel={end}
+                                    onNudge={xform.nudge}
+                                    onSetAbsolute={xform.setSlab}
+                                    onBegin={begin}
+                                    onEnd={end}
                                 />
                             </FieldGridRow>
                             <FieldGridRow label="Slab caps">
@@ -306,19 +360,15 @@ export const ViewPane: React.FC<ViewPaneProps> = ({ collapsed, onToggleCollapse 
                                 />
                             </FieldGridRow>
                             <FieldGridRow label="Dist">
-                                <DragNumericField
+                                <ScalarCameraField
+                                    field="distance"
                                     value={st?.distance ?? 0}
-                                    unit="A"
-                                    step={1}
-                                    pxPerStep={1}
-                                    decimals={0}
                                     min={0}
                                     disabled={noView}
-                                    realtime
-                                    onDragStart={begin}
-                                    onChange={xform.setDistance}
-                                    onRelease={end}
-                                    onDragCancel={end}
+                                    onNudge={xform.nudge}
+                                    onSetAbsolute={xform.setDistance}
+                                    onBegin={begin}
+                                    onEnd={end}
                                 />
                             </FieldGridRow>
                         </FieldGrid>

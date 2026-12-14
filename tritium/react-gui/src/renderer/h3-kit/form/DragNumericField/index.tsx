@@ -152,6 +152,7 @@ export const DragNumericField = forwardRef<DragNumericFieldHandle, DragNumericFi
     unit,
     disabled,
     realtime = false,
+    invertDrag = false,
     onDragStart,
     onDragCancel,
     onCommitNext,
@@ -204,11 +205,11 @@ export const DragNumericField = forwardRef<DragNumericFieldHandle, DragNumericFi
     // attached once at mousedown always reach current behavior.
     const cbRef = useRef<DragCallbacks>({
         onChange, onRelease, min, max, step, pxPerStep, fineStep, coarseStep,
-        realtime, onDragStart, onDragCancel,
+        realtime, invertDrag, onDragStart, onDragCancel,
     });
     cbRef.current = {
         onChange, onRelease, min, max, step, pxPerStep, fineStep, coarseStep,
-        realtime, onDragStart, onDragCancel,
+        realtime, invertDrag, onDragStart, onDragCancel,
     };
 
     const core: FieldCore = {

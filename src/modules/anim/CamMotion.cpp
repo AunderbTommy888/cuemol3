@@ -90,6 +90,9 @@ void CamMotion::onTimer(qlib::time_value elapsed, AnimMgr *pMgr)
     // slab
     double snow = m_pStaCam->getSlabDepth()*(1.0-rho) + m_pEndCam->getSlabDepth()*rho;
     pCam->setSlabDepth(snow);
+    // distance goes with the slab: a deep slab needs the camera farther back
+    double dnow = m_pStaCam->getCamDist()*(1.0-rho) + m_pEndCam->getCamDist()*rho;
+    pCam->setCamDist(dnow);
   }
 }
 
@@ -118,6 +121,7 @@ void CamMotion::onTimerPost(qlib::time_value elapsed, AnimMgr *pMgr)
   if (!m_bIgnoreSlab) {
     // slab
     pCam->setSlabDepth(m_pEndCam->getSlabDepth());
+    pCam->setCamDist(m_pEndCam->getCamDist());
   }
 }
 

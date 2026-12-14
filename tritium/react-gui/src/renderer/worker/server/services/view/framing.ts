@@ -166,6 +166,21 @@ export function framingOf(
 }
 
 /**
+ * The view distance a fit has to write along with `slab`, or null when the
+ * camera can stay where it is. A slab deeper than twice the distance has its
+ * front plane behind the camera, so the fit moves the camera back to half the
+ * slab (`View::fitToBox` does the same); it never moves it closer. `slab` is
+ * the value the caller really writes -- a dialect may clip wider than the
+ * framing's depth -- and null (the clip left alone) asks for no move.
+ */
+export function fitDistanceForSlab(ctx: WorkerContext, viewId: number, slab: number | null): number | null {
+  if (slab === null) return null
+  const view = ctx.sceMgr.getView(viewId) as unknown as { distance: number } | null
+  if (!view) return null
+  return slab > view.distance * 2 ? slab / 2 : null
+}
+
+/**
  * Eigen-decomposition of a symmetric 3x3 matrix by Jacobi rotations: the
  * eigenvalues and the eigenvectors as the columns of `vecs`.
  */

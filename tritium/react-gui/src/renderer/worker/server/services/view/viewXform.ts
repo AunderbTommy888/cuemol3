@@ -68,6 +68,24 @@ export interface SetViewXformResult {
     ok: boolean;
 }
 
+export interface NudgeViewXformArgs {
+    viewId: number;
+    /** Amount to add to the zoom the view has now. */
+    zoom?: number;
+    /** Amount to add to the slab depth the view has now. */
+    slab?: number;
+    /** Amount to add to the view distance the view has now. */
+    distance?: number;
+}
+
+export interface NudgeViewXformResult {
+    ok: boolean;
+    /** The values the view holds after the write (limits applied). */
+    zoom: number;
+    slab: number;
+    distance: number;
+}
+
 export interface RotateViewArgs {
     viewId: number;
     rotX: number;
@@ -152,13 +170,26 @@ export function setViewXform(ctx: WorkerContext, args: SetViewXformArgs): SetVie
         vec.z = args.center.z;
         view.center = vec as unknown as Vector;
     }
-    // Distance before slab: C++ View::setSlabDepth clamps the slab to twice
-    // the distance in force at the time, so a far camera written the other
-    // way round would lose part of its slab.
     if (args.distance !== undefined) view.distance = Math.max(0, args.distance);
     if (args.slab !== undefined) view.slab = Math.max(0, args.slab);
     if (args.zoom !== undefined) view.zoom = Math.max(ZOOM_MIN, args.zoom);
     return { ok: true };
+}
+
+/**
+ * Add to the zoom / slab / distance the view holds now, and return what it
+ * holds afterwards (UXP fakedial wheel parity: each step starts from the real
+ * value, so a limit is felt at once and nothing piles up past it). The upper
+ * limits are the camera's own; the UXP panel's caps (zoom 1000, slab 1000) are
+ * not carried over, they cut off large structures.
+ */
+export function nudgeViewXform(ctx: WorkerContext, args: NudgeViewXformArgs): NudgeViewXformResult {
+    const view = getViewAccess(ctx, args.viewId);
+    if (!view) return { ok: false, zoom: 0, slab: 0, distance: 0 };
+    if (args.distance) view.distance = Math.max(0, view.distance + args.distance);
+    if (args.slab) view.slab = Math.max(0, view.slab + args.slab);
+    if (args.zoom) view.zoom = Math.max(ZOOM_MIN, view.zoom + args.zoom);
+    return { ok: true, zoom: view.zoom, slab: view.slab, distance: view.distance };
 }
 
 /** The uid of the scene a view shows, for the action log; null if unreadable. */

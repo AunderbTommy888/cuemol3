@@ -10,6 +10,12 @@
  * optimistically to local state and round-trip through `setViewXform` /
  * `rotateView`; the trailing event refetch reconciles any worker-side clamp.
  *
+ * Zoom / slab / distance have two paths. A drag or an arrow press is relative:
+ * `nudge(field, delta)` adds to the value the view holds now (`nudgeViewXform`)
+ * and mirrors back what it holds afterwards, so the field always shows the
+ * real value and a limit is felt at once (UXP fakedial wheel). A typed value
+ * is absolute (`setZoom` / `setSlab` / `setDistance`).
+ *
  * Rotation has no absolute scalar -- `rotate(axis, deltaDeg)` applies a
  * relative `rotateView`; the accumulator shown in the field is owned by the
  * caller (see ADR-0025). Translation likewise has a relative path:
@@ -50,11 +56,16 @@ export interface UseViewXformOptions {
 
 export type CenterAxis = 'x' | 'y' | 'z'
 
+/** The scalar camera fields that can be nudged. */
+export type ScalarField = 'zoom' | 'slab' | 'distance'
+
 export interface UseViewXformResult {
     state: ViewXformState | null
     setZoom: (v: number) => void
     setSlab: (v: number) => void
     setDistance: (v: number) => void
+    /** Add `delta` to a scalar field's real value; the result is mirrored back. */
+    nudge: (field: ScalarField, delta: number) => void
     setCenter: (axis: CenterAxis, v: number) => void
     /** Apply a relative rotation (degrees) about a single view axis. */
     rotate: (axis: CenterAxis, deltaDeg: number) => void
@@ -157,6 +168,25 @@ export function useViewXform(opts: UseViewXformOptions): UseViewXformResult {
         [applyAbsolute],
     )
 
+    const nudge = useCallback(
+        (field: ScalarField, delta: number) => {
+            const vid = viewIdRef.current
+            if (!cm || vid === undefined || delta === 0) return
+            cm.invokeService('nudgeViewXform', { viewId: vid, [field]: delta })
+                .then((res) => {
+                    // Late responses after the gesture ended are dropped: the
+                    // endInteraction refetch is authoritative there.
+                    if (!res?.ok || !draggingRef.current) return
+                    const cur = stateRef.current
+                    if (cur) setState({ ...cur, zoom: res.zoom, slab: res.slab, distance: res.distance })
+                })
+                .catch((err: unknown) => {
+                    console.warn('nudgeViewXform failed:', err)
+                })
+        },
+        [cm],
+    )
+
     const setCenter = useCallback(
         (axis: CenterAxis, v: number) => {
             const cur = stateRef.current
@@ -232,6 +262,7 @@ export function useViewXform(opts: UseViewXformOptions): UseViewXformResult {
         setZoom,
         setSlab,
         setDistance,
+        nudge,
         setCenter,
         rotate,
         translate,

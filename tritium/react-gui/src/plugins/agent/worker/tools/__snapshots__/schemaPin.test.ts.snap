@@ -806,7 +806,7 @@ Call \`list_node_props\` first: the property name, its type, and the allowed val
 - \`zoom\`: the height of the view, in angstroms.
 - \`slab\`: the depth that is drawn, about the centre; atoms outside it are clipped.
 - \`distance\`: from the eye to the centre. And the centre itself.
-- \`fitSlab\` sets the slab so every MolCoord object (or \`objId\`) is in it while keeping the centre and zoom as they are -- use it, not \`focus_selection\`, when only the clipping is wrong.
+- \`fitSlab\` sets the slab so every MolCoord object (or \`objId\`) is in it while keeping the centre and zoom as they are -- use it, not \`focus_selection\`, when only the clipping is wrong. When that slab is deeper than twice the distance, it also moves the eye back to half the slab (unless \`distance\` is given).
 
 Give only what should change; with nothing given it just reports the current values.",
     "mutates": false,
