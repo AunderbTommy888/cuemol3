@@ -4,8 +4,7 @@ umbreon の indirect GI integrator を libcuemol2 側から明示的に pin す�
 (2026-07-17)。浮動 ref (`UMBREON_GIT_REF=main`) に追従することで絵が黙って変わるのを
 防ぐのが目的。
 
-Related: [umbreon group-alpha blend](umbreon-group-alpha-blend.md),
-[umbreon の Electron メモリ制約と process 分離設計](../plans/umbreon-process-isolation-plan.md)。
+Related: [umbreon group-alpha blend](umbreon-group-alpha-blend.md)。
 
 ## Context
 

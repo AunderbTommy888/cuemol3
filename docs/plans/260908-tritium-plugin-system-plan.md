@@ -319,9 +319,9 @@ C++ 側には `LInvokable::hasMethod` (`src/qlib/LPropSupport.hpp:93`) と
   しかなく (dylib 65 MB の内訳は OIDN の学習済み重み 44.4 MB + Embree 4.9 MB +
   `__text` 12.8 MB + `__LINKEDIT` 7.0 MB)、sysdep の分離は 0.46 MB にしかならない。
   配布サイズ目的の分割は割に合わない
-- **umbreon の plugin .so 化は採らない**。size は解決するが
-  `docs/plans/umbreon-process-isolation-plan.md` §2 の PartitionAlloc crash は
-  in-process である限り解決しない。umbreon は process 分離が上位互換
+- **umbreon の plugin .so 化は採らない**。size は解決するが、Electron renderer 内の
+  大確保 (GI + OIDN) が Chromium の PartitionAlloc で crash する問題は in-process で
+  ある限り解決しない
 
 ### 4.6 plugin から既存の依存ライブラリを使う
 
@@ -626,7 +626,6 @@ umbreon の crash が実害になったタイミングで、size ではなく安
 ## 9. 参照
 
 - `docs/architecture/tritium-packaging-renovation.md` -- packaging の現状と Phase 4 (署名 / notarization)
-- `docs/plans/umbreon-process-isolation-plan.md` -- umbreon を plugin .so にしない理由
 - `docs/migration/adr/ADR-0035-render-window.md` -- native addon が main window にしかない制約
 - `docs/migration/adr/ADR-0037-scene-export-capability-gate.md` -- capability probe が起動時 1 回である前提
 - `docs/migration/ui-style-guide.md` -- plugin の UI 寄与が守るべき規約
