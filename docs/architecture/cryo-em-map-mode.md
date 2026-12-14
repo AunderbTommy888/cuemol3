@@ -218,8 +218,10 @@ boundary で切り取った region を budget 由来の stride で** 表示し�
 - **isosurf の既定色 (2026-09)**: `MapSurfRenderer.qif` で `color` の default を `MapRenderer` の青から
   白灰 (0.85) に上書きする (`GLSLMapMeshRenderer` と同じサブクラス上書き pattern)。塗り潰し等値面が飽和した
   青だと形が読めないため。contour (メッシュ) は 2Fo-Fc 慣習の青のまま
-- **isosurf の Cap mode (2026-09)**: `cap_mode` (auto/on/off) を `ISOSURF_SECTIONS` に `mappedEnum` 行として
-  露出。C++ の enumdef はアルファベット順 (auto/off/on) なので `options` で Auto/On/Off の順に固定する
+- **isosurf の Seal boundary (2026-09)**: `cap_mode` (auto/on/off) を `ISOSURF_SECTIONS` に `mappedEnum` 行として
+  露出。C++ の enumdef はアルファベット順 (auto/off/on) なので `options` で Auto/On/Off の順に固定する。
+  表記は `Seal boundary` (property 名は `cap_mode` のまま)。"cap" は slab の蓋 (Basic settings の `Clip cap`) の
+  言葉なので、範囲の境界を塞ぐこちらには使わない
 - file-open ダイアログ (`fopen-opt-dlgs/panes/Ccp4MapOptionsPane.tsx`): "Map type" (auto / crystallographic /
   cryo-EM; reader property ではなく読込後に `obj.map_type` へ書く `applyMapTypeChoice`) と "Subsample"
   (reader の `subsample`)。ダイアログは `probeMapHeader` service (`CCP4MapReader.probeHeader`) でヘッダを

@@ -18,7 +18,6 @@
  *     not apply and the budget ones do.
  */
 
-import { clipCapRows } from '@renderer/features/inspector/schema/shared/clipCap'
 import { eq } from './predicates'
 import { CenterUpdateRow, HideDustRows, LimitDisplayRows } from '@renderer/features/inspector/rows'
 import type { Predicate, PropRowDef, SchemaSectionDef } from './types'
@@ -187,7 +186,8 @@ export const ISOSURF_SECTIONS: SchemaSectionDef[] = [
       {
         kind: 'mappedEnum',
         key: 'cap_mode',
-        label: 'Cap mode',
+        // Not "cap": that word is the slab clip cap's (Basic settings).
+        label: 'Seal boundary',
         labels: CAP_MODE_LABELS,
         options: CAP_MODE_ORDER,
       },
@@ -196,7 +196,6 @@ export const ISOSURF_SECTIONS: SchemaSectionDef[] = [
       { kind: 'custom', key: 'hide-dust', Component: HideDustRows },
       { kind: 'bool', key: 'cullface', label: 'Back-face culling' },
       { kind: 'bool', key: 'use_pbc', label: 'Use periodic boundary', visibleWhen: isBoxRegion },
-      ...clipCapRows(),
       LIMIT_ROW,
     ],
   },

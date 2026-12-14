@@ -21,9 +21,10 @@ POV-Ray の書き出しは未実装 ([261206 の plan](../plans/261206-slab-surf
   見た目の利点が少ないので、やめた。1 色なら、蓋に毎フレームかかるのは mesh を色無しで 1 回余分に描く分と四角 1 枚。
 - C++ では `TubeGpuSupport` が設定と蓋のパスを持つ (`getClipCapMode` / `setClipCapMode`、`getClipCapColor` /
   `setClipCapColor`)。プロパティは `TubeRenderer.qif` / `RibbonRenderer.qif` / `Ribbon2Renderer.qif` に書く。
-- **GUI**: inspector の主な section (Tube / Ribbon / Cartoon) に `Clip cap` (`Solid color` / `Off`) と `Cap color`
-  (`schema/shared/clipCap.ts` の `clipCapRows('tube')`)。`nucl` は、`Show tube` で無効になる tube の section ではなく、
-  自分の Nucleic acid の section に置く (蓋は塩基にも付くため)。
+- **GUI**: inspector の共通の Basic settings に `Clip cap` (`Solid color` / `Off`) と `Clip cap color` (表面・原子の蓋と
+  同じ行。`schema/shared/clipCap.ts` の `CLIP_CAP_ROWS`、置き場所は `schema/common.ts`)。選択肢は renderer の
+  `clip_cap_mode` の enumdef にあるものだけが出るので、tube 系には `surface` の選択肢が出ない。Basic settings は
+  `nucl` の `Show tube` で無効にならないので、塩基にも付く `nucl` の蓋もここで編集できる。
 
 ## 蓋を付けない場合
 

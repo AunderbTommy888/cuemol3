@@ -23,12 +23,13 @@ tube 系の蓋は [slab-tube-cap](slab-tube-cap.md)。POV-Ray の書き出しは
   プロパティの値と、蓋を付けるかの判定 (`isOn`: scene のスイッチと mode、`isDraw`: それに加えて
   `ClipCapPrim::isCapDraw(pdc, true)`)、prim への描画の依頼。
 - `anisou` は `BallStickRenderer` を継承するのでプロパティは持つが、`display()` を自分で持ち (display list の
-  楕円体)、蓋は付かない。inspector の蓋の行も出さない (行は `ballstickRows()` ではなく `BALLSTICK_SECTIONS` に
-  足してある。`anisou` は前者だけを共有する)。
+  楕円体)、蓋は付かない。inspector の蓋の行も出さない (蓋の行を包む group を `not(typeIs('anisou'))` で
+  落とす。行ごとの gate では、`clip_cap_mode` が `solid` のときに `Clip cap color` だけが出てしまう)。
 - **GUI**:
   - View pane のスイッチの表記は `Slab caps` (表面の蓋と共通。Slab の行の下)。
-  - inspector の主な section に `Clip cap` (`Atom colors` / `Solid color` / `Off`) と `Cap color` (`Solid color` の
-    ときだけ)。`schema/shared/clipCap.ts` の `clipCapRows('atom')`。
+  - inspector の共通の Basic settings に `Clip cap` (`Atom colors` / `Solid color` / `Off`) と `Clip cap color`
+    (`Solid color` のときだけ)。表面・tube の蓋と同じ `schema/shared/clipCap.ts` の `CLIP_CAP_ROWS` で、3 つの
+    renderer の型のときだけ、`surface` を先頭に `Atom colors` と表記する `Clip cap` の行に切り替わる。
 
 ## 蓋を付けない場合
 
@@ -139,7 +140,8 @@ umbreon 側:
 
 ## テスト
 
-- tritium `anisouRendererSection.test.tsx`: `ballstick` の inspector には蓋の行があり、`anisou` には無いこと。
+- tritium `anisouRendererSection.test.tsx`: Basic settings に、`ballstick` では蓋の行 (`Clip cap` と `Clip cap color`)
+  が出て、`anisou` ではどちらも出ないこと (`clip_cap_mode` を `solid` にして見る)。
 - C++ `test_umbreon_export.cpp` の `UmbreonExport.ClipCapPrimsPaintTheCutOfTheSphere`: `setClipCapPrims` の印を
   付けた section の球の切り口が、蓋の色で塗られること。umbreon 側は `tests/test_clip_planes.cpp` の、重なった
   2 球が根面で分かれるテスト。
