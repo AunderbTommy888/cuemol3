@@ -52,6 +52,9 @@ TEST(AtomPosMap2Test, NearestAtomAfterEnsureBuilt)
     amap.setTarget(pMol);
     amap.generate();
     amap.ensureBuilt();
+    // A second call on the built tree (a cached map queried again) must not
+    // rebuild it: CGAL asserts !is_built() in Kd_tree::build().
+    amap.ensureBuilt();
 
     // A query point near each atom must resolve to an atom at that position.
     for (int i = 0; i < 3; ++i) {

@@ -38,6 +38,7 @@ namespace molstr {
 
     /// Force the lazy CGAL Kd-tree build (const_build is not thread-safe).
     /// After this returns, concurrent searchNearestAtom() calls are safe.
+    /// Calling it again on a built tree is a no-op.
     void ensureBuilt();
 
     int searchNearestAtom(const Vector4D &pos);
