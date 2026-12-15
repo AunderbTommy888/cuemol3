@@ -287,6 +287,9 @@ pane の中身は `@renderer/h3-kit/form` などのカタログ部品で組む�
 
 CSS が要るなら plugin ディレクトリに `.css` を置き、**plugin の `index.ts` から
 import する** (`app.css` には足さない)。plugin を外せば CSS も一緒に落ちる。
+ただし色の値は plugin の CSS に書けない: stylelint の `color-no-hex` は `_variables.css` など
+(`.stylelintrc.json` の `ignoreFiles`) 以外の全 CSS に効くので、hex の色は core の `styles/_variables.css` に
+トークンとして足し、plugin の CSS からは `var(--...)` で参照する (例: `mdtools` の `--mdtraj-*`)。
 
 ---
 

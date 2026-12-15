@@ -25,7 +25,6 @@ DCD / XTC / TRR の trajectory を、開いた時点で全フレームを展開�
 > Seek-based lazy loading is not implemented (develop's InStream has no portable seek)
 
 という理由で例外を投げるスタブのままだった。この前提は
-`docs/plans/260718-md-trajectory-phase2-plan.md` §「lazy loading」に由来するが、
 **現在は成立しない**。`qlib::InStream` に `isSeekable()` / `tell()` / `seekTo(qint64)`
 があり (`src/qlib/LStream.hpp`)、`PosixFileStream` が `ftello` / `fseeko` で 64bit
 実装している (`src/qlib/PosixFileStream.cpp`)。`src/tests/qlib/test_seekable_stream.cpp`
@@ -53,6 +52,47 @@ DCD / XTC / TRR の trajectory を、開いた時点で全フレームを展開�
 
 - AMBER NetCDF は対象外。フレームに `Netcdf3InStream` 経由で到達しており、その層を
   任意のレコード位置から再入できるかを確認していない。`loadFrm()` はスタブのまま。
+
+## 座標の持ち方とフレームの切り替え (`AnimMol`)
+
+遅延読み込みの前提になる、`Trajectory` の座標の持ち方。
+
+- `Trajectory` は `molstr::AnimMol` (`src/modules/molstr/AnimMol.{hpp,cpp}`) の派生。`AnimMol` は現在フレームの
+  座標を平たい配列 (xyz を natom 個並べたもの) で持ち、**この配列が座標の唯一の source of truth** になる。
+  `MorphMol` も `AnimMol` の派生。
+- 配列ができると、各原子は配列の自分の位置に bind される (`MolAtom::bindCrdArray`)。`MolAtom::getPos()` は bind
+  された原子では配列から読む (`getRawPos()` の分岐 1 つ)。`MolAtom` 側に座標のコピーを書き戻すことはしない。
+  そのため bind された原子の `setPos()` は例外を投げ、`isCoordEditable()` は false を返す。分子全体の `xformMat` は
+  使える (変換行列は分子に 1 つだけ持ち、bind された原子はそれを参照する)。
+- 速さが要る読み手 (座標テクスチャの renderer) は、構築時に `getCrdArrayInd(aid)` で配列 index を引いておき、毎フレーム
+  `getAtomCrdArray()` から直接読む。AID -> index の表は AID で引く平たい配列 (`CrdIndexMap`)。
+- フレームの切り替え (`frame` / `dynframe` の setter -> `Trajectory::update()`): block から現在フレーム
+  (`frame_aver_size` があればその窓の平均) を配列にコピーし (`fillCrdArray()`)、`commitCrdArray()` で
+  `fireAtomsMoved()` (`OBE_CHANGED` "atomsMoved") を出す。座標テクスチャの renderer はこれでテクスチャの再送だけを行い
+  ([coord-texture-direct-update.md](coord-texture-direct-update.md))、他の renderer は基底の全 invalidate で作り直す。
+  `dynframe` も同じイベントを出す (動的更新用の別のイベント型は無い)。
+- フレームの読み込み (遅延読み込みの `TrajBlock::load()`) は、この `update()` の中で起きる。renderer や `getPos()` の
+  読み出しの最中には起きない。
+
+### `.qsc` の読み込み順と遅延初期化
+
+- `SceneXMLReader::procDataSrcLoad` は子の data source を親より先に読む。そのため `.qsc` では、`Trajectory` の
+  `<trajfiles>/<trajfile>` (block) が topology (GRO / PSF など) より先に読まれ、DCD を読む時点では原子が 0 個。
+- DCD reader は topology が無いときはファイルの NATOM で読み、NATOM と topology の原子数の照合は topology がある
+  ときだけ行う。topology が後から来たときは、`Trajectory::updateTrajBlockDataImpl()` が座標の数の合わない block や
+  frame の無い block を捨てる (対話的な追加では `append()` が照合する)。
+- `Trajectory::setup()` (読み込む原子の対応表) は、topology reader が呼ばないので、`getAllAtomSize()` /
+  `getSelIndexArray()` の初回に原子があれば実行する (`ensureSetup()`)。
+- block の開始 index と総フレーム数の確定、frame 0 の prime (`primeInitialFrame()`: frame 0 を配列に入れてから距離で
+  決まる結合と二次構造を計算) は、`ensureInit()` が 1 度だけ行う。呼ばれるのは topology reader の detach
+  (`readerDetached()`) と、`setFrame` / `getFrameSize` の初回。develop の `qsys::Object` には scene 読み込み完了の
+  hook が無いため。
+
+### DCD のフレーム数
+
+`nevery` で間引くとき、保持するフレーム数は frame 0 を含めて `ceil(nfile / nevery)`
+(`(nfile + nevery - 1) / nevery`)。切り捨てにすると `nfile` が `nevery` の倍数でないときに 1 フレーム足りなくなり、
+最後のフレームの読み出しが範囲外になる。
 
 ## 適用条件 (`TrajBlockReader::canLazyLoad`)
 
@@ -207,7 +247,6 @@ append 直後にロード済みなのは frame 0 だけになる。
   - DCD、XTC、TRR、AMBER NetCDF の各リーダは、以前からこの対応表を使って
     座標を書き込む (`scatterCoords()`)。リーダ側の変更は要らない。
   - `setupSel()` 自体は Trajectory の移植時からあったが、呼び出し元が無かった。
-    部分読み込みは `docs/plans/260718-md-trajectory-phase2-plan.md` で後回しにしていた項目である。
 - データファイルは全原子のまま読む。XTC の 1 フレームは 1 つの圧縮ストリームなので、
   選択外の原子も展開は必要になる。減るのは、保持・コピー・描画する原子の数である。
 - 選択が null なら全原子を読み込む (`setup()` と同じ)。
@@ -315,7 +354,7 @@ no-arg の `ObjReader::read()` は使わない — そちらは reader property 
 
 ## 関連
 
-- 以前の前提と経緯: [`../plans/260718-md-trajectory-phase2-plan.md`](../plans/260718-md-trajectory-phase2-plan.md)
+- 座標の更新を描画に流す側 (座標テクスチャ): [`coord-texture-direct-update.md`](coord-texture-direct-update.md)
 - 計測と、上限・選択・先読みに至った経緯: [`../plans/260919-tritium-perf-benchmark-plan.md`](../plans/260919-tritium-perf-benchmark-plan.md)
   (数値の出典は `bench/perf-harness` ブランチの `tritium/bench/`)
 - GUI 側の開く導線: [`md-trajectory-open-dialog.md`](md-trajectory-open-dialog.md)

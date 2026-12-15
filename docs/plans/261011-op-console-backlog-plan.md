@@ -31,11 +31,10 @@ GUI の操作のうち、op の組み合わせで表せないもの (2026-11-06 
 | 分野 | GUI の操作 | 足りないもの |
 |---|---|---|
 | style | renderer の右クリック > Create Style (`createStyleFromRenderer`) | op が無く、undo の txn も開かない |
-| scene | 新しい scene / tab (`createNewSceneAndView` / `createViewInScene`) | op は今の scene に対して動くので、scene を作る op が無い |
+| scene | 同じ scene の 2 つ目の view (`createViewInScene`) | 新しい scene / tab は `create_scene` などの op がある。同じ scene に view を足す op は無い |
 | レンダリング | 動画・POV-Ray のレンダリング (`renderStart`) | `render_image` は Umbreon の静止画だけ |
 | レンダリング | Export の Umbreon 画像 (`exportScene`) | `export_scene` の format に `umbreon` が無い |
 | view | 対称分子の原子へ Center (`naviCenterAtSymm`) | symm renderer の原子を指す op が無い (視点なので記録はしない) |
-| agent | ラベル編集・結合編集、APBS・morph・アニメーション編集 | console / MCP の op はあるが agent には出していない (`tool: false`) |
 
 ## 3. MCP / agent
 
@@ -54,7 +53,6 @@ GUI の操作のうち、op の組み合わせで表せないもの (2026-11-06 
 
 | 項目 | 内容 |
 |---|---|
-| help 以外の Markdown 出力 | op の結果などを `format: 'markdown'` に乗せる。今 Markdown なのは help だけ |
 | 重いコマンドの progress / cancel | load / fetch などを既存の stream progress の経路に乗せ、進捗を出す |
 | Windows の `tritium_cli.cmd` | 対話 (readline) と Ctrl-C が動くか未確認 |
 | cuetty / pymod とのコマンド体系の共有 | C++ plugin レーンが入った時点で再検討 |

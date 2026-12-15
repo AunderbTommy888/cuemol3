@@ -32,7 +32,7 @@ ChimeraX にあって CueMol3 に無い (または一部しか無い) 機能の�
 | 地図の Gaussian フィルタと演算 | `volume gaussian`、`volume subtract` など (Map Filter) | 無い | cryo-EM の地図を低分解能で見やすくする定番。差分マップにも要る |
 | モデルを地図に当てはめる | `fitmap`、Fit in Map | 無い (重ね合わせは構造どうしだけ) | cryo-EM では必須に近い。tutorial 17 本中 8 本で使用。既存 plan (電顕 map の機能) の関連項目 |
 | 地図の断面 (slice) 表示 | `volume style image`、Orthoplanes | 無い (断層像の地図は何も写らない) | トモグラムや、密度の断面の確認に使う |
-| 非対称な clip 面と断面の蓋 | `clip`、Side View | 中心に対称な slab が 1 つだけ (既存 plan あり) | 膜タンパク質やウイルス殻の内部を見せる図で使う |
+| 非対称な clip 面 | `clip`、Side View | 中心に対称な slab が 1 つだけ (既存 plan あり)。slab の手前の面の断面の蓋は実装済み | 膜タンパク質やウイルス殻の内部を見せる図で使う |
 
 ## 3. B: 中くらいのもの
 

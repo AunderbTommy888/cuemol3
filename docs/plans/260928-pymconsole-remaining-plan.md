@@ -54,7 +54,7 @@ OK でなかった 185 行を原因ごとにまとめたもの (全行は pym-co
 | `scene` が色を保存しない (視点と表示は保つ) | PARTIAL | 39 | 色まで含めた表示状態の保存が要る (CueMol 側の機能) |
 | `set_view` の中心が画面の中心からずれた視点 (回転の中心が違う) | PARTIAL | 13 | view に回転中心のずれを持たせる機能が要る |
 | `set_color` で組み込みの色名 (`oxygen` など) を定義し直す | PARTIAL | 11 | `color` は組み込みの値を使い続ける |
-| selection の語: `segi`、`flag`、`rep`、`color`、`text_type`、`first`、`bm.` `bo.` `fc.` `pc.` `nt.` | ERROR | 約 15 | CueMol に対応する原子の性質が無いものは断る方針。`bm.` などの省略形は語だけの問題 |
+| selection の語: `segi`、`flag`、`color`、`text_type`、`first`、`bm.` `fc.` `pc.` `nt.` | ERROR | 約 15 | CueMol に対応する原子の性質が無いものは断る方針。`bm.` などの省略形は語だけの問題 |
 | `alter` の `ss` / `chain` 以外 (`vdw` など) | SKIPPED | 6 | |
 | `cartoon <type>` を一部の残基に (`loop`、`oval`、`skip` など) | SKIPPED | 6 | CueMol の cartoon は分子ごとに 1 つの形 |
 | `h_add`、`get_area` | SKIPPED | 7 | C++ の機能が要る (§3) |

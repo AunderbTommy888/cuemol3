@@ -134,8 +134,7 @@ C (地図を面で切る marching squares) なら、sample ごとに zone の内
 ## 8. テスト (最小、残りの分)
 
 - **C++ (gtest)**:
-- **tritium**:
-  - ChX の `surface cap true` が scene の `clip_cap` を書くこと (1 件)。
+- **tritium**: 無し。
 - 見た目 (蓋の縁、AO、透明、pick) はユーザーの目視で確かめ、テストにしない。
 
 ## 9. 決めたこと、決めること

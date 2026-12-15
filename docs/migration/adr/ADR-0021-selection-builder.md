@@ -9,7 +9,7 @@
 CueMol's selection syntax is powerful but opaque to newcomers: property
 specifiers (`chain A`, `resi 1:10`, `resn ALA`, `name CA`, `elem C`), boolean
 operators (`and` / `or` / `not`), and named macros (`protein`, `water`, ...).
-The original design doc `docs/plans/IMPLEMENT_SelectionBuilder.md` proposed a
+The original design doc `docs/plans/IMPLEMENT_SelectionBuilder.md` (since removed; see git history) proposed a
 guided popover query builder, but it was written against a hypothetical
 `SelectionPane` / `SelectionBuilder.tsx` structure and used an incorrect,
 dot-separated grammar (`chain.A`, `resname.ALA`, `aname.CA`, `water = resname.HOH or resname.WAT`).

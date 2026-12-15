@@ -141,9 +141,18 @@ GUIView::hitTest(x, y)   [View::hasGpuPick() && stereo == CSM_NONE]
   cartoon / ribbon / tube / spline / nucl / trace の hit は `residueLevel = true` で atom 名を持たない
   (帯は残基のものなので原子名を出さない)。MolCoord 以外は `text` (C++ の message) だけ。
 - `useHoverInfoHandler` (`features/molview/`): `.content-pane` に listener を委譲 (rectSelect / lasso 中は
-  `RectSelectOverlay` が canvas を覆うため)。33ms throttle、in-flight 1 件、latest-wins、`buttons !== 0` で抑止、
-  `mousedown` / `mouseleave` / view 切替で clear、`useStaleGuard` で遅延応答を破棄、同一文字列では setter を
-  呼ばない。全ツールで有効。
+  `RectSelectOverlay` が canvas を覆うため)。33ms throttle、in-flight 1 件、latest-wins、`buttons !== 0` の間は
+  新しい sample を取らない、`mouseleave` / view 切替で clear、`useStaleGuard` で遅延応答を破棄、同一文字列では
+  setter を呼ばない。全ツールで有効。
+- クリックでは hover (チップと C++ の highlight) を消さない:
+  - ボタンを押したとき (右ボタンも) は、まだ送っていない sample と timer を捨てて押した位置 (`pressAt`) を覚える
+    だけ。送信中の要求は取り消さない (その位置の hit で、応答が `highlighted` を worker の状態と揃える。
+    取り消すと highlight が画面に残る)。
+  - ボタンを押したまま `pressAt` から 2px (`CLICK_SLOP_PX`、どちらかの軸) 以上動いたら clear する。C++ の
+    drag 開始の判定 (`qsys::MouseEventHandler::move`) と同じ幅なので、view が動き出すのと同時に消える。
+    `pressAt` の無い (canvas の外で押した) ボタン押下中の移動はすぐ clear する。
+  - mouseup は聞かない。`buttons === 0` の移動で `pressAt` を戻す。
+  - 対象はマウスだけ。wheel の zoom やマウス以外の view の変化は従来どおり。
 - 表示: `MolViewHoverLabel` (`features/molview/`) が content pane の**左下**に click-through のチップ
   (tool palette と同じ `--bg-elevated` 面、z-index は select overlay (5) と palette (10) の間) を出す。
   1 行目 = chain バッジ + `ALA 10` (+ 原子レベルなら ` CA`)、2 行目 = `1CRN | cartoon1` (+ symop)。
