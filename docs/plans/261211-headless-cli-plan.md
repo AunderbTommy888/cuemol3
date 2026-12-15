@@ -3,9 +3,13 @@
 Status: **未実装 (調査済み、着手前)**。2026-12-11 にコードを読んで作った計画で、動かして確かめた
 ものは無い。「未確認の点」を最初の spike で確かめてから先へ進む。
 
-ディスプレイも GPU も無い計算ノード (HPC) で、GUI の console と同じコマンド (native / PyMOL /
-ChimeraX dialect) を使えるようにする。Electron を使わず、worker の service 群を Node で直接動かす
-「headless host」を作る。
+GUI の window を開かずに、GUI の console と同じコマンド (native / PyMOL / ChimeraX dialect) を
+使えるようにする。worker の service 群を Node で直接動かす「headless host」を作る。対象は 2 つで、
+需要は macOS のほうが大きい:
+
+- **macOS**: CueMol3 を入れた Mac で、window を出さずに script を流す・ssh 越しに使う。GUI 版も
+  入っていない Mac には `install.sh` (§3.7) でアプリごと入れる。
+- **Linux の計算ノード (HPC)**: ディスプレイも GPU も root も無い。cuetty の持ち運び版と同じく tarball で配る。
 
 関連: [local API server と `tritium_cli`](../architecture/local-api-server.md) §5、
 [op catalog と console](../architecture/op-catalog.md)、
@@ -96,19 +100,118 @@ ChimeraX dialect) を使えるようにする。Electron を使わず、worker �
 
 ### 3.6 配布
 
+**macOS: アプリの中で動かす (別の配布物を作らない)**
+
+- アプリには `tritium_cli` がすでに入っていて、アプリ自身の Electron を `ELECTRON_RUN_AS_NODE=1` で
+  Node として動かしている (`build/cliWrapper.js`、[local-api-server.md](../architecture/local-api-server.md) §5.3)。
+  `--headless` もこの wrapper から入り、同じプロセス内で headless host を動かす。
+- headless host の JS bundle をアプリの resources に足すだけにする。addon (`cuemol_internal.node`) は
+  アプリのものをそのまま読む (同じ Electron なので ABI が合う。`asar: false` なので普通のファイルとして
+  読める)。manylinux のビルドや Node の同梱は macOS には要らない。
+- Node モードの Electron は WindowServer に繋がないので、ssh 越し (GUI にログインしていない状態) でも
+  動く見込み (§5 で確かめる)。
+- macOS のアプリは arm64 だけ (`electron-builder.yml` の `mac.target`)。Intel Mac は対象外のまま。
+
+**Linux: tarball**
+
+Electron 本体が GTK / NSS などを動的に link しているので、計算ノードではアプリの Electron を Node として
+使えない。Node 本体ごと配る:
+
 - manylinux_2_28 で node binding 付きの libcuemol2 をビルドする (今の持ち運び版は
   `CUEMOL2_CLI_ONLY=ON` で binding を作らない)。
 - `cuemol_internal.node` + JS bundle + Node 本体を tarball にし、cuetty と同じく展開するだけで動く
   形にする。cuetty の tarball に同梱するか別にするかは packaging の段階で決める。
 
+### 3.7 1 行でのインストール (`install.sh`)
+
+`curl -fsSL https://cuemol.org/install.sh | bash` で、何も入っていない Mac と Linux の計算ノードに
+root なしで入れられるようにする。1 つのスクリプトが `uname -s` で分かれる。headless CLI に先立って
+作り始められる (macOS は今の GUI アプリ、Linux は今の cuetty の tarball を入れる。headless は後から
+乗るだけ)。
+
+**URL**: `cuemol.org` は Xserver (nginx の後ろの Apache) で、全てのパスを
+`https://cuemol.github.io/cuemol3_docs/` (トップページ) へ 301 で飛ばしている。パスを引き継がない
+ので、今 `/install.sh` を取ると 200 でトップページの HTML が返り、`curl -f` でも止まらずに bash へ
+流れる。`.htaccess` の全体転送の**前**に、既存の規則と同じ module で次を 1 行足す (302: 行き先を
+キャッシュに固定させない)。サイト側の作業はこの 1 回だけで、リリースごとには触らない。
+
+```apache
+RewriteRule ^install\.sh$ https://github.com/CueMol/cuemol3/releases/latest/download/install.sh [R=302,L]
+```
+
+**共通**:
+
+- 版を決める: `CUEMOL_VERSION` があればそれ、なければ
+  `https://github.com/CueMol/cuemol3/releases/latest` の転送先の tag から取る (REST API を使わない。
+  計算ノードは同じ NAT の後ろに並び、API の未認証の回数制限 60 回/時に当たりやすいため)。
+- 落としたアセットは、同じリリースの `<asset>.sha256` と照合する (アセットごとに付ける。macOS と
+  Linux のアセットは別の workflow が添付するので、1 つの `SHA256SUMS` にまとめられない)。
+- `bash` の stdin がスクリプト自体なので、対話の入力を読まない (確認を求めない)。全体を関数に入れて
+  末尾で呼ぶ (途中で接続が切れても、途中までの行が実行されない)。
+- `tritium_cli` のリンクは `${CUEMOL_BIN_DIR:-$HOME/.local/bin}` に張る。PATH に無ければ足し方を
+  表示するだけで、rc ファイルは書き換えない。
+
+**macOS** (GUI 版をそのまま入れる):
+
+1. arm64 でなければ止める (Rosetta の下の shell でも `sysctl -n hw.optional.arm64` で本体を見る)。
+2. `CueMol3-<version>-macOS-arm64-Installer.dmg` を落とし、`hdiutil attach -nobrowse` で mount して
+   `CueMol3.app` を `ditto` で置き、detach する。置き先は `CUEMOL_APP_DIR` があればそこ、なければ `/Applications` が書ければそこ (admin の
+   利用者は sudo なしで書ける)、書けなければ `~/Applications`。どちらも `appLocator.ts` が探す場所。
+3. 既に入っていれば置き換える (更新)。動いている CueMol3 があれば、置き換えずに「終了してから
+   やり直す」と出して止める。以後の更新はアプリの updater に任せる。
+4. `CueMol3.app/Contents/Resources/cli/tritium_cli` へのリンクを張る (wrapper は symlink を辿って
+   アプリを探す)。
+5. Gatekeeper: アプリは ad-hoc 署名だけで公証していない。curl で落としたファイルには quarantine 属性が
+   付かないので、確認なしで起動できる。ブラウザで dmg を落とした場合と挙動が違うことを README に書く
+   (公証は別の課題で、この計画では扱わない)。
+
+**Linux**:
+
+1. 環境を調べ、合わなければ理由を出して止める: Linux x86_64、glibc 2.28 以上 (`ldd --version`)、
+   x86-64-v3 (`/proc/cpuinfo` の avx2 / bmi2 / fma / movbe)。
+2. `<name>-<version>-linux-x64.tar.gz` を落として照合し、
+   `${CUEMOL_INSTALL_DIR:-$HOME/.local/share/cuemol}/<version>/` に展開する。展開は一時ディレクトリで
+   済ませてから rename する (途中で止まった版を完成品と見なさない)。
+3. `cuetty` (と `tritium_cli`) のリンクを張る。
+4. 再実行は更新になる (リンクを新しい版へ張り替える)。古い版は消さず、消し方を表示する。
+   uninstall は「2 つのディレクトリを消す」と README に書くだけにする。
+
+**保守**:
+
+- 本体は `build_scripts/install.sh` の 1 ファイル。版の数字を持たず、リリースのたびの編集は要らない。
+  直すのは、アセット名・中の配置・動作環境の下限 (glibc、CPU、macOS の arch) を変えたときと、
+  配る実行ファイルが増えたとき (headless の tarball) だけ。
+- 契約は 3 つ: dmg の名前 `CueMol3-<version>-macOS-arm64-Installer.dmg` (`mac.artifactName`) と
+  その中の `CueMol3.app/Contents/Resources/cli/tritium_cli`、Linux の
+  `<name>-<version>-linux-x64.tar.gz` とその最上位の `<name>-<version>-linux-x64/bin/`。これを変える PR は
+  `install.sh` も同時に直す (`__test__/artifactNaming.test.ts` が dmg の名前を pin しているので、そこに
+  `install.sh` を見る 1 件を足すと、名前だけ変えて忘れることを防げる)。
+  配るのは latest のリリースに添付した `install.sh` なので、スクリプトとアセットの版は常に揃う。
+- リリース: `install.sh` はビルドに依らないので、tag のときにビルドを待たない小さなジョブ (checkout
+  して添付するだけ) が添付する。各アセットの `.sha256` は、そのアセットを添付するジョブが一緒に付ける。
+  ビルドの落ちた OS のアセットが無い版では、スクリプトは 404 を「この版には <OS> 版が無い。
+  `CUEMOL_VERSION` で前の版を指定する」と説明して止まる。
+- CI (Linux): `cuetty_portable_check` (素の rockylinux:8 と ubuntu:22.04) で、`CUEMOL_INSTALL_FROM=<tarball>`
+  (ネットワークを使わず手元の tarball を入れる、テスト用の入口) で入れ、リンク経由で今の確認 script
+  を流す。tag を待たずに PR で `install.sh` の変更を確かめられる。`shellcheck` も同じジョブで回す。
+- CI (macOS): mac の build ジョブで、作った dmg を `CUEMOL_INSTALL_FROM=<dmg>` と一時的な
+  `CUEMOL_APP_DIR` で入れ、リンク経由で `tritium_cli --version` を流す (mount、置き場所、リンクの確認)。
+- tag 後の確認: release skill の公開後の確認に
+  `curl -fsSL https://cuemol.org/install.sh | bash` を 1 回流す手順を足す (転送と latest の添付を
+  実物で見る唯一の機会)。
+
 ## 4. 進め方
 
 1. **spike**: Node 単体で `WorkerService` 起動 -> `load` -> `save_scene` -> `render` が通るかを確かめる
-   (下の未確認の点を潰す)。だめな所が大きければ、この計画を書き直す。
+   (下の未確認の点を潰す)。だめな所が大きければ、この計画を書き直す。macOS のアプリの Electron を
+   `ELECTRON_RUN_AS_NODE=1` で使って先に確かめる (需要が大きく、addon をビルドし直さずに済む)。
 2. host と window の代役を実装し、`-c` と script を通す。
 3. 対話 (readline) と Tab 補完を載せる。バッチ用途だけなら後回しにできる。
 4. Linux の packaging と CI (cuetty の `cuetty_portable_check` と同じ形: 素の rockylinux:8 と
    ubuntu:22.04 で展開して script を流す)。
+   macOS はアプリの resources に headless host の bundle を足すだけ。`install.sh` (§3.7) は headless の
+   tarball を足すだけにする。`install.sh` 自体は今の GUI アプリと cuetty の tarball で先に作れる
+   (1-3 と独立。先にやるなら別 PR)。
 5. 同じ host に stdio の MCP を載せる (`tritium_cli mcp` の headless 版)。
 
 ## 5. 未確認の点
@@ -120,6 +223,9 @@ ChimeraX dialect) を使えるようにする。Electron を使わず、worker �
   `uv_default_loop()` を直接使うので、host は main thread で動かす (worker_threads に入れない)。
 - **view を bind しないまま動かない op がどれだけあるか**。カメラ系 (`zoom` / `turn` / `fit_slab`) と、
   `__current` カメラの同期 (`syncCurrentCam`) を確かめる。
+- **macOS で、GUI にログインしていない ssh のセッションから動くか**。Node モードの Electron と
+  addon が WindowServer や Metal / CoreGraphics の初期化に触らないか、umbreon (Embree / OIDN) が
+  そのセッションで走るか。
 - worker の service のうち、起動時に browser の global を前提にするものが無いか (grep では描画系だけ
   だったが、module の評価時に触るものは動かさないと分からない)。
 
