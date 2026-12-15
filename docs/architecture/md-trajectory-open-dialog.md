@@ -217,6 +217,5 @@ core 側 (汎用の受け皿として残るもの):
 
 ## 関連
 
-- 実装計画: `docs/plans/260718-md-trajectory-phase2-plan.md` (C++ 側 Phase 2 の phase 分けと逸脱事項)。
-- reader 実装ブリーフ: `docs/plans/gro_reader_planning_brief.md`,
-  `docs/plans/amber_reader_planning_instructions.md`。
+- reader の一覧: [md-topology-coordinate-files](md-topology-coordinate-files.md)。
+- 座標の持ち方と遅延読み込み: [md-trajectory-lazy-loading](md-trajectory-lazy-loading.md)。

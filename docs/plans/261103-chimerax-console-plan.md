@@ -21,12 +21,9 @@ ChX console (plugin `chimerax-console`) で、CueMol の既存の機能 (op cata
 
 - cartoon 表示中の backbone を隠す規則 (`atomic_cpp/molc.cpp` の `atom_update_ribbon_backbone_atom_visibility`):
   ribbon を表示する残基の C・O・N・(側鎖が表示されていなければ) CA を隠す。
-- 非表示の原子の style の保持: `hide` しても style を覚えていて、`show` で元の style に戻る。
-- どちらも、molecule ごとに表示集合と style ごとの原子集合を scene の名前付き selection (`define_selection`) に持ち、
-  renderer の selection をそこから導く形になる。
-  - その代償として、「`chx:` renderer の selection が表示状態そのもの」という今の設計が崩れる。
-    GUI で renderer を直接編集した内容は、次のコマンドで上書きされる。
-  - selection の一覧にも、molecule ごとに 2–3 個の名前が増える。
+- 非表示の原子の style の保持は、molecule ごとの表示状態 (scene の一時的な app-data) として実装済み
+  ([console-chimerax-dialect](../architecture/console-chimerax-dialect.md) の「原子の表示状態」)。backbone を隠す規則も、
+  その表示状態の上に足す形になる。
 
 **`fit_view` op** (ユーザー判断で見送り。要望が出たら作る)
 

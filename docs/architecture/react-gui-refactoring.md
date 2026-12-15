@@ -159,6 +159,25 @@ reply)。`NO_REPLY_SEQ` を導入して input と resize を片道にし、event
 `JSON.parse` しない)。`perf.ts` の A/B フラグは実挙動を gate していたので
 dead ではなく、pin テストを書いてから畳んだ。
 
+## 前史: Promise pipelining を戻して worker service にした (2026-04)
+
+このリファクタより前に決まったことだが、worker service 層の前提なのでここに残す。規則そのもの
+(renderer で C++ wrapper の `await` を連ねず、worker 側の `*.service.ts` に書く。service は
+`import.meta.glob` で自動登録) は `tritium/CLAUDE.md` にある。
+
+renderer -> worker の往復を減らすために、先に Promise pipelining を作った (返り値を待たずに future の
+`ObjProxy` を次の呼び出しへ渡す。4e391917 / face755a / d0a59b85 / 3cffd79e / 4a66a54f)。これは
+`5e9a8f7e` (PR #346) で丸ごと revert した。延長では直らない限界があったため:
+
+- `Command` / `Object` / `Renderer` のような polymorphic な基底クラスを返す method は、worker 側で実際の
+  subclass 名を解決するまで wrapper を作れず、結局 1 往復かかる。`loadObject` から `await` を消しきれなかった。
+- future は object に限られ、数値や文字列の返り値は待たずに次の呼び出しへ渡せない。
+- `ObjProxy` が `{future: seqno}` を持つことになり、その複雑さが wrapper 層全体に広がった。
+- mcwrapgen (`src/perl/TsClass.pm`) に polymorphic な返り値の検出が入り、保守の対象が増えた。
+
+worker の中なら C++ API を同期で呼べるので、重い処理ごと worker に置けば `await` が要らず、型の解決も
+TypeScript の `as` で済む。renderer に残るのは service を 1 回呼ぶ薄い呼び出しだけになる。
+
 ## 採らなかった案
 
 | 案 | 採らなかった理由 |

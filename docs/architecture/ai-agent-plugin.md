@@ -5,8 +5,7 @@
 ([tritium plugin](tritium_plugin/_index.md))。**既定オフ**で、Settings > Plugins から
 opt-in する。
 
-UXP に無い新機能なので migration ADR ではなくここに置く。着手前の計画は
-[`../plans/260912-ai-agent-plugin-plan.md`](../plans/260912-ai-agent-plugin-plan.md)。
+UXP に無い新機能なので migration ADR ではなくここに置く。
 
 ---
 
@@ -110,7 +109,7 @@ transport が worker を破棄する) なので、**全ての await を try の�
 
 **provider 中立の層は自前で書いていない。** 当初は「2 つ目が要るまでは早すぎる」として OpenAI
 直叩きにしていたが、Anthropic を足す段になって、自前の抽象より AI SDK に載せるほうが小さいと
-判断した (`docs/plans/260913-ai-agent-ai-sdk-plan.md`)。SDK が吸収するのはリクエスト形・
+判断した。SDK が吸収するのはリクエスト形・
 ストリームイベント・履歴の表現で、こちらに残る provider 依存は `worker/modelProvider.ts` の
 3 関数 (`createModel` / `providerOptionsFor` / `describeApiError`) と `shared/modelSpec.ts` の
 2 関数だけ。**`turnLoop.ts` に provider 名は出てこない。**

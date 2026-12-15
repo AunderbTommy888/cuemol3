@@ -168,6 +168,11 @@ menus: [
 ],
 ```
 
+同じ `after` に複数の plugin が寄与すると、各ブロックは plugin の登録順に anchor の直後へ挿入されるので、
+**後に登録した plugin ほど anchor の近く** に来る (`shared/pluginMenu.ts` の `insertItems`)。`getpdb` と `mdtools` は
+どちらも `after: 'open-file'` で、`BUILTIN_PLUGINS` (`plugins/index.ts`) が `mdtools` を `getpdb` より後に登録して
+いるので、両方有効なら File メニューは Open File / Open MD Trajectory... / Get PDB... の順になる。
+
 ---
 
 ### toolbar
@@ -301,6 +306,9 @@ interface PluginBottomTab {
 ```
 
 built-in tab は `output` / `animation` の 2 つ (`trajectory` は plugin `mdtools` の寄与)。
+
+`icon` も toolbar と同じく既存の `AppIconKey` (`keyof typeof APP_ICONS` の閉じた型) から選ぶ。`mdtools` の
+`trajectory` タブが使う `panel.trajectory` も、plugin ではなく core の `h3-kit/primitives/appIcons.ts` にある。
 
 component は `BottomTabComponent` で、アクティブなシーンが props で届きます:
 

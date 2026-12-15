@@ -2,7 +2,8 @@
 
 ChimeraX の `clip` (near / far / front / back の 4 枚の面、model ごとの切り替え) と `surface cap` (切った表面の断面に
 平らな蓋を描く) と同等のことを、CueMol3 でできるようにする。今の CueMol は、視点の中心の周りの slab (奥行き 1 つ) しか
-持たず、向きを自由に決めた面で切ることも、切り口に蓋をすることもできない。
+持たず、向きを自由に決めた面で切ることはできない。蓋は slab の手前の面にだけ付く
+([slab-surface-cap](../architecture/slab-surface-cap.md))。
 
 **着手の条件**: libcuemol2 (シェーダー、Scene / Camera、表面の renderer) の変更が要る。ChX のためだけに入れず、GUI でも
 役に立つことを確かめ、ユーザーの判断を得てから着手する。GUI で役に立つと見込む理由:
@@ -15,7 +16,8 @@ ChimeraX の `clip` (near / far / front / back の 4 枚の面、model ごとの
 - 図作りのコーパスの検証 (リポジトリの外の `/Users/user1/proj64/chx-compare/figcorpus/`): 図作りのコーパスで
   `clip` は「未対応」として ERROR になっている (trimmings の `symclip`、`centersel`、`cootmode_white`、`caps_on` /
   `caps_off`)。
-- [console-chimerax-dialect](../architecture/console-chimerax-dialect.md): 実装したら `clip` と `surface cap` の行を足す。
+- [console-chimerax-dialect](../architecture/console-chimerax-dialect.md): 実装したら `clip` の行を足す (`surface cap` は
+  実装済みで、scene の `clip_cap` を書く)。
   `clip` は今 view の名前の予約語としてだけ出てくる (§`view name`)。
 - [view-fit](../architecture/view-fit.md)、[gtao-screen-space-ao](../architecture/gtao-screen-space-ao.md)、
   [gpu-id-picking](../architecture/gpu-id-picking.md)、[op-catalog](../architecture/op-catalog.md)。
@@ -224,11 +226,8 @@ ChimeraX の 2 種類の面に合わせて、置き場所を分ける。
   - `off` (面ごと、全体)、`~clip`、引数無し (`clip front 0`)、`clip list` (再現するコマンドを出す)。
   - `clip model <spec> on|off`: spec が指す renderer の `clip_by_planes` を書く。ChX で表面がどの model 番号に
     当たるか (ChimeraX の `#1.1`) は、今の ChX の model の数え方に合わせる。
-- **`surface cap true|false [offset d] [subdivision s] [mesh true|false]`**: scene の `clip_cap` を書く
-  (261206 の plan で入る)。`offset` と `subdivision` は warn して無視する。`mesh true` は「mesh の地図には蓋を
-  付けない」と warn する。
-- これで trimmings の `symclip`、`centersel`、`caps_on` / `caps_off`、`cootmode_white` の `clip` と `surface cap` の
-  部分が通る。
+- `surface cap` は実装済み (scene の `clip_cap`)。この plan の面にも、同じ `clip_cap` で蓋を付ける。
+- これで trimmings の `symclip`、`centersel`、`caps_on` / `caps_off`、`cootmode_white` の `clip` の部分が通る。
 
 ## 4. 段階
 

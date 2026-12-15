@@ -82,7 +82,7 @@ renderers. Binary paths are configured in the SettingsPane
   matches the UXP pre-blend output.
 - UXP parity reference: `uxp_gui/cuemol2/components/jsmods/cuemol2ui-lib/povrender.js`,
   `uxp_gui/cuemol2/base/content/tools/render-pov-dlg.{xul,js}`.
-- Plan document: `docs/plans/raytrace-rendering-ui-plan.md` (phases 1–5).
+- Plan document: `docs/plans/raytrace-rendering-ui-plan.md` (phases 1–5; since removed, see git history).
 - Deferred: animation/sequential rendering.
 - App-bundle packaging of the POV-Ray / blendpng binaries: **done on macOS**
   (staged into the DMG under `Resources/bundle_apps/povray` + `Resources/cuemol2/bin/blendpng`

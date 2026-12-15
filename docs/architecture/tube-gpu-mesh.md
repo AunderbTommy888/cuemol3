@@ -227,6 +227,30 @@ cartoon (`Ribbon2Renderer`) は、セグメントの中の helix / sheet / coil 
 | それ以外の `invalidateDisplayCache()` | `tubeGpuInvalidate()` (次の display でフル再構築)。section や cap など形に効く変更はすべてここを通る |
 | `unloading()` | `tubeGpuUnload()` |
 
+## 1 本のバッファに収まらない mesh
+
+Electron の renderer の worker では、1 回の確保が約 2 GiB を超えると失敗する (PartitionAlloc の上限。
+`ArrayBuffer` は 2 GiB - 2 MiB まで確保でき、2 GiB - 1 バイトで `RangeError`、`operator new` は 2 GiB + 8 バイトで
+プロセスが止まる。macOS / M4、Electron 42、2026-10-21 に確かめた)。3J3Q (244 万原子) の cartoon は頂点が約 9,400 万あり、
+これに当たる。
+
+- **記録は小さなブロックに分けて持つ**: `TubeMeshBuilder` の座標と法線 (`Vec3f`、12 バイト)、色、hit name は
+  `qlib::ChunkedVector<T>` (`src/qlib/ChunkedVector.hpp`)。2^kShift 個 (約 8 MiB) のブロックを足して伸び、既存の要素を
+  コピーしない。`std::vector` の 2 倍の確保 (実際の量は 2 GiB 未満なのに 2 GiB を超える確保を求める) が無い。
+  全体を指す連続したポインターは無く、`toGpuPrim` は頂点ごとに読む。
+- **確保する前に上限と比べ、超えたら描かない**: 上限は `gfx::DisplayContext::getMaxBufferBytes()` (既定は無制限、
+  `ElecDisplayContext` は 2 GiB - 64 MiB)。`TubeGpuSupport::build` は
+  - 記録の途中で頂点数が `上限 / sizeof(PackedUnit)` を超えたら記録をやめ (`isOverflow()`)、
+  - 記録の後でインデックスのバイト数 (面の数 x 3、線の表示なら x 6、x 4 バイト) を上限と比べる。
+  - どちらかを超えたら、記録を捨て、primitive を確保せず何も描かない。`tubeGpuLastPass()` は `TG_PASS_TOO_LARGE`、
+    `tubeGpuIsTooLarge()` が true になり、ログを 1 回出す。topology は有効のままなので、座標の更新 (MD の再生、
+    coord-morph) のたびに build し直さない。設定の変更で invalidate されたら、もう一度 build して判定する。
+  - display list の経路には落とさない (同じ大きさのバッファを作るので同じく失敗する)。
+- `allocBuffer` の確保の失敗そのものには備えていない。失敗は JS の例外 (`RangeError`) でプロセスは落ちず、上限は実測の
+  境目より内側に取ってあるので、普段は当たらない。
+- テストでは `TubeGpuSupport` の static な上限 (`s_nMaxBufferBytes`) を小さく差し替える (`TooLargeMeshIsNotDrawn`)。
+- tube 系以外の GpuPrim (sphere、cylinder など) には、この判定は無い。
+
 ## renderer ごとの注意
 
 - ribbon: partition cap (JctTable の `isReqPart`) は「前の色がある」ことを条件にしていたが、座標だけの更新では

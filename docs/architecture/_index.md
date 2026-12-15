@@ -502,3 +502,17 @@ architecture, it belongs here.
   umbreon の静止画と動画を描く `cuetty-<version>-linux-x64.tar.gz`。manylinux_2_28 でのビルドと glibc / CPU
   (x86-64-v3) の下限、実行ファイルの位置からの設定探索、`--shard` で先頭から状態を進めて担当フレームだけ描く
   分担の仕組み、読み込み・書き込みの失敗を終了コード 1 にする規則、`CUEMOL_TBB_THREADS` によるスレッド数、CI の確認。
+
+- [座標テクスチャの直接更新](coord-texture-direct-update.md) (日本語) -- CPK・simple・selection・trace・ball & stick・
+  trace stick が原子の座標を float texture (幅 1024、RGB32F、`texelFetch`) に置き、原子が動いたときは座標だけを
+  送り直す仕組み。`gfx::FloatDataTexture` と backend ごとの実装、primitive ごとの shader、`CoordTexSupport`
+  (renderer ごとの texture、AID と texel の対応、`display()` での遅延転送、`AnimMol` の配列からの直接の読み出し)、
+  従来の経路に戻る条件と既知の制限。
+
+- [libcuemol2 のコンパイラ警告の扱い](compiler-warnings-policy.md) (日本語) -- 上流をそのまま取り込んだライブラリは
+  編集せずターゲットごとに警告を消し、改変したフォーク (mmdb / ssmlib / BALL) はソースごとに消して本物のバグだけ直し、
+  自前コードは警告を直す (`uid_t` は `(int)` と `%d` など)。clang-tidy の範囲と、警告を CI のログで読む理由。
+
+- [viewport のツール (Tool palette)](viewport-tools.md) (日本語) -- 状態を持たない action は上の toolbar、状態を持つ
+  tool (navigate / 選択 / 測定 / 結合の編集) は viewport 横の palette に分ける。tool の定義は `TOOLS` の表だけ、
+  選択中の tool は `ActiveToolContext` が 1 か所で持つ、1 文字のショートカットと入力中に効かない規則。
