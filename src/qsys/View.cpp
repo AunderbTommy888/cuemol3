@@ -42,8 +42,6 @@ namespace qsys { namespace detail {
   /// settled (flushed as a non-drag "center" event).
   static const qlib::time_value CENTER_SETTLE_DELAY_NS = 200LL * 1000000LL;
 
-  /// Length of the setViewCenterAnim() / setCameraAnim() interpolation.
-  static const double VIEW_ANIM_MSEC = 500.0;
 
   /// Monotonic timestamp in nanoseconds.
   /// Deliberately not qlib::EventManager::getCurrentTime(): that requires an
@@ -90,6 +88,7 @@ View::View()
   m_bCenterChanged = false;
   m_bMouseDragActive = false;
   m_bCenterSettlePending = false;
+  m_bViewEventsMuted = false;
   m_centerSettleLast = 0;
 
   m_bSwapStereoEyes = false;
@@ -339,9 +338,13 @@ void View::tickCenterSettle(qlib::time_value now)
 
 void View::setViewCenterAnim(const qlib::Vector4D &pos)
 {
+  const double msec = getViewAnimMsec();
+  if (msec<=0.0) {
+    setViewCenter(pos);
+    return;
+  }
   m_pMscr->setupSetXYZ(pos);
-  qlib::EventManager::getInstance()
-      ->setTimerMilliSec(this, detail::VIEW_ANIM_MSEC);
+  qlib::EventManager::getInstance()->setTimerMilliSec(this, msec);
 }
 
 void View::setRotQuat(const qlib::LQuat &q)
@@ -920,16 +923,31 @@ bool View::mouseDragEnd(InDevEvent &ev)
 
 bool View::onTimer(double t, qlib::time_value curr, bool bLast)
 {
-  if (m_pMscr->isActive()) {
-    return m_pMscr->onTimer(t);
-  }
-  else {
+  if (!m_pMscr->isActive())
     return false;
+
+  if (isCameraAnimActive()) {
+    m_pMscr->onTimer(bLast ? 1.0 : t);
+    if (bLast)
+      endCameraAnim();
+    return true;
   }
+
+  const bool res = m_pMscr->onTimer(t);
+  if (bLast) {
+    // the timer is gone after the last tick: do not stay active
+    m_pMscr->cancel();
+  }
+  return res;
 }
 
 void View::cancelMomentumScroll()
 {
+  if (isCameraAnimActive()) {
+    // stop where it is, but let the listeners settle on that position
+    endCameraAnim();
+    return;
+  }
   m_pMscr->cancel();
 }
 
@@ -1001,6 +1019,9 @@ bool View::removeListener(int nid)
 
 void View::fireViewEvent(ViewEvent &ev)
 {
+  if (m_bViewEventsMuted)
+    return;
+
   m_pEvtCaster->replicaFire(ev);
 
   ScrEventManager *pSEM = ScrEventManager::getInstance();
@@ -1012,12 +1033,113 @@ void View::fireViewEvent(ViewEvent &ev)
 
 ///////////////////////////////////////////
 
+double View::getViewAnimMsec() const
+{
+  if (m_pInConf==NULL)
+    return 0.0;
+  return m_pInConf->getViewAnimMsec();
+}
+
+bool View::isCameraAnimActive() const
+{
+  return m_pMscr->isActive() &&
+      m_pMscr->getType()==MomentumScroll::MMS_SET_CAMERA;
+}
+
+void View::setCameraAnimStep(const qlib::Vector4D &cen, const qlib::LQuat &q,
+                             double zoom, double dist, double slab)
+{
+  m_curcam.m_center = cen;
+  m_curcam.m_rotQuat = q;
+  m_curcam.m_rotQuat.normalizeSelf(F_EPS8);
+  m_curcam.setZoom(zoom);
+  m_curcam.setCamDist(dist);
+  m_curcam.setSlabDepth(slab);
+  setProjChange();
+  setUpdateFlag();
+
+  // Drag-type events only, as during a mouse drag: listeners that act on
+  // the settled value wait for endCameraAnim().
+  {
+    ViewEvent ev;
+    ev.setType(ViewEvent::VWE_PROPCHG_DRG);
+    ev.setDescr("center");
+    fireViewEvent(ev);
+  }
+  {
+    ViewEvent ev;
+    ev.setType(ViewEvent::VWE_PROPCHG_DRG);
+    ev.setDescr("setCamera");
+    fireViewEvent(ev);
+  }
+}
+
+void View::endCameraAnim()
+{
+  const bool bCenMoved =
+      !m_curcam.m_center.equals(m_pMscr->getCameraStartCenter(), F_EPS4);
+
+  m_pMscr->cancel();
+  qlib::EventManager::getInstance()->removeTimer(this);
+  m_bCenterSettlePending = false;
+  m_bCenterChanged = false;
+
+  // Fired directly: the setters would skip a value that the last step
+  // already brought within their equality tolerance.
+  if (bCenMoved) {
+    ViewEvent ev;
+    ev.setType(ViewEvent::VWE_PROPCHG);
+    ev.setDescr("center");
+    fireViewEvent(ev);
+  }
+  {
+    ViewEvent ev;
+    ev.setType(ViewEvent::VWE_PROPCHG);
+    ev.setDescr("setCamera");
+    fireViewEvent(ev);
+  }
+}
+
+void View::finishCameraAnim()
+{
+  if (!isCameraAnimActive())
+    return;
+  m_pMscr->applyCameraEnd();
+  endCameraAnim();
+}
+
 void View::setCameraAnim(CameraPtr rcam, bool bAnim)
 {
-  if (!m_curcam.equals(*rcam.get()) && bAnim) {
+  const double msec = bAnim ? getViewAnimMsec() : 0.0;
+
+  // A new camera replaces any running transition.
+  if (m_pMscr->isActive())
+    m_pMscr->cancel();
+  qlib::EventManager::getInstance()->removeTimer(this);
+
+  if (msec>0.0) {
+    const Camera &dest = *rcam.get();
+
+    // Attributes that are not interpolated switch at once (with their
+    // events, which the native menu state follows).
+    setPerspec(dest.isPerspec());
+    setCenterMark(dest.getCenterMark());
+    setStereoMode(dest.getStereoMode());
+    setStereoDist(dest.m_fStereoDist);
+    m_curcam.setName(dest.getName());
+    m_curcam.setUIOrder(dest.getUIOrder());
+
+    const bool bSame =
+        m_curcam.m_center.equals(dest.m_center, F_EPS4) &&
+        m_curcam.m_rotQuat.equals(dest.m_rotQuat, F_EPS4) &&
+        qlib::isNear4(m_curcam.getZoom(), dest.getZoom()) &&
+        qlib::isNear4(m_curcam.getCamDist(), dest.getCamDist()) &&
+        qlib::isNear4(m_curcam.getSlabDepth(), dest.getSlabDepth());
+    if (bSame)
+      return;
+
     m_pMscr->setupSetCamera(rcam);
-    qlib::EventManager::getInstance()
-        ->setTimerMilliSec(this, detail::VIEW_ANIM_MSEC);
+    qlib::EventManager::getInstance()->setTimerMilliSec(this, msec);
   }
   else {
     m_curcam = Camera(*(rcam.get()));
@@ -1075,7 +1197,7 @@ void View::fireInDevEvent(InDevEvent &ev)
     break;
 
   case InDevEvent::INDEV_DRAG_START:
-    m_pMscr->cancel();
+    cancelMomentumScroll();
     category = "mouseDragStart";
     break;
 
@@ -1088,17 +1210,17 @@ void View::fireInDevEvent(InDevEvent &ev)
     break;
 
   case InDevEvent::INDEV_WHEEL:
-    m_pMscr->cancel();
+    cancelMomentumScroll();
     category = "mouseWheel";
     break;
 
   case InDevEvent::INDEV_GESTURE:
-    m_pMscr->cancel();
+    cancelMomentumScroll();
     category = "mouseGesture";
     break;
 
   case InDevEvent::INDEV_MOUSE_DOWN:
-    m_pMscr->cancel();
+    cancelMomentumScroll();
     category = "mouseDown";
     break;
 

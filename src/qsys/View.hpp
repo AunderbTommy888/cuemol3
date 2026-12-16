@@ -102,6 +102,9 @@ namespace qsys {
     /// Steady-clock timestamp (ns) of the last wheel/gesture center drag
     qlib::time_value m_centerSettleLast;
 
+    /// fireViewEvent() drops events while set (see setViewEventsMuted)
+    bool m_bViewEventsMuted;
+
     /// Name of the mouse cursor type
     LString m_cursorName;
 
@@ -167,8 +170,30 @@ namespace qsys {
       setCameraAnim(rcam, false);
     }
 
-    /// set camera with animation
+    /// Set camera, optionally as an animated transition from the current
+    /// view (slerp of the rotation, linear center/zoom/distance/slab) that
+    /// runs on the EventManager timer. The other camera attributes
+    /// (perspective, center mark, stereo, name) are applied at once. The
+    /// animation is skipped when ViewInputConfig's view_anim_msec is zero
+    /// or negative.
     void setCameraAnim(CameraPtr rcam, bool bAnim);
+
+    /// Whether a setCameraAnim() transition is running
+    bool isCameraAnimActive() const;
+
+    /// Jump a running setCameraAnim() transition to its target and end it
+    /// (no-op when none is running)
+    void finishCameraAnim();
+
+    /// One step of a setCameraAnim() transition (called by MomentumScroll):
+    /// sets the interpolated values and fires drag-type view events only.
+    void setCameraAnimStep(const qlib::Vector4D &cen, const qlib::LQuat &q,
+                           double zoom, double dist, double slab);
+
+    /// Suppress all view events while set. For a caller that moves the view
+    /// to work out a target and puts it back, before animating to it.
+    void setViewEventsMuted(bool b) { m_bViewEventsMuted = b; }
+    bool isViewEventsMuted() const { return m_bViewEventsMuted; }
 
     /// View distance
     double getViewDist() const { return m_curcam.getCamDist(); }
@@ -325,6 +350,17 @@ namespace qsys {
     }
 
     void cancelMomentumScroll();
+
+  private:
+    /// Common end of a setCameraAnim() transition (completed, finished
+    /// early, or interrupted by user input): stop the timer and fire the
+    /// settled (non-drag) events that the drag-type steps left out.
+    void endCameraAnim();
+
+    /// Animation length from ViewInputConfig (msec, <=0 means off)
+    double getViewAnimMsec() const;
+
+  public:
 
     /////////////////////////////////////////////////////////
     // Projection

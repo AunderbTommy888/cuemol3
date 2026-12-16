@@ -1702,6 +1702,8 @@ bool Scene::saveViewToCam(qlib::uid_t viewid, const LString &name)
   ViewPtr pView = getView(viewid);
   if (pView.isnull())
     return false;
+  // Save the target of a running view transition, not a midway frame.
+  pView->finishCameraAnim();
   CameraPtr pCam = pView->getCamera();
 
   // source info shouldn't be overwritten by new value (i.e. empty string)

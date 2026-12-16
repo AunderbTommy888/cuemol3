@@ -120,6 +120,12 @@ runtime_class View
 
   object<Camera$> getCamera();
   void setCamera(object<Camera$> rcam);
+
+  // Animated camera change (see View::setCameraAnim)
+  void setCameraAnim(object<Camera$> rcam, boolean bAnim);
+  void finishCameraAnim();
+  boolean isCameraAnimActive();
+  void setViewEventsMuted(boolean b);
   // boolean saveTo(object<Camera$> rcam);
   // boolean loadFrom(object<Camera$> rcam);
 
