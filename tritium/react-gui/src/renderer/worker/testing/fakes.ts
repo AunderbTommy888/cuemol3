@@ -330,6 +330,21 @@ export interface FakeView {
     setViewCenter: Mock<(pos: unknown) => void>;
 }
 
+/**
+ * The view-transition members of `View` (`services/view/viewAnim.ts`), with
+ * no transition ever running: spread into a hand-rolled view mock whose
+ * service now settles or animates the view.
+ */
+export function viewAnimStubs(): Record<string, Mock> {
+    return {
+        getCamera: vi.fn(() => ({ __camera: true })),
+        setCamera: vi.fn(),
+        setCameraAnim: vi.fn(),
+        finishCameraAnim: vi.fn(),
+        setViewEventsMuted: vi.fn(),
+    };
+}
+
 /** Create a fake view. Attach it to a scene via fakeScene({ views }). */
 export function fakeView(opts: FakeViewOptions = {}): FakeView {
     const tag = opts.tag ?? 'view';
@@ -341,6 +356,7 @@ export function fakeView(opts: FakeViewOptions = {}): FakeView {
         scene: opts.scene ?? null,
         getUID: () => view.uid as number,
         getScene: () => view.scene as FakeScene | null,
+        ...viewAnimStubs(),
         getViewCenter: vi.fn(() => center),
         setViewCenter: vi.fn((pos: unknown) => {
             center = pos;

@@ -260,12 +260,17 @@ namespace qsys {
       case MMS_SET_CAMERA: {
 	const double xi = getQuadricXform(rho);
 
+        if (xi>=1.0) {
+          // land exactly on the target (slerp may end on the negated quat)
+          applyCameraEnd();
+          break;
+        }
+
 	// center
 	Vector4D cen = m_iniCam.m_center.scale(1.0-xi) + m_destCam.m_center.scale(xi);
 	
 	// rotation
 	LQuat qnow = LQuat::slerp(m_iniCam.m_rotQuat, m_destCam.m_rotQuat, xi);
-	MB_DPRINTLN("MMS> Q=%s", qnow.m_data.toString().c_str());
 
 	// zoom
 	double znow = m_iniCam.getZoom()*(1.0-xi) + m_destCam.getZoom()*xi;
@@ -276,16 +281,27 @@ namespace qsys {
         // distance (the destination may stand farther back, to see a deep slab)
         double dnow = m_iniCam.getCamDist()*(1.0-xi) + m_destCam.getCamDist()*xi;
 
-        m_pView->setViewCenterDrag(cen);
-	m_pView->setRotQuat(qnow);
-	m_pView->setZoom(znow);
-	m_pView->setViewDist(dnow);
-	m_pView->setSlabDepth(snow);
+        // drag-type events only; View::endCameraAnim() fires the settled ones
+        m_pView->setCameraAnimStep(cen, qnow, znow, dnow, snow);
+        break;
       }
 
       }
 
       return true;
+    }
+
+    /// Set the MMS_SET_CAMERA target values on the view
+    void applyCameraEnd()
+    {
+      m_pView->setCameraAnimStep(m_destCam.m_center, m_destCam.m_rotQuat,
+                                 m_destCam.getZoom(), m_destCam.getCamDist(),
+                                 m_destCam.getSlabDepth());
+    }
+
+    /// View center at the start of the MMS_SET_CAMERA transition
+    const Vector4D &getCameraStartCenter() const {
+      return m_iniCam.m_center;
     }
 
     double getQuadricXform(double rho)

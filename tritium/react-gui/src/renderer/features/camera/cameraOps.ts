@@ -79,7 +79,7 @@ export async function applyCameraToView(
     withVisFlags: boolean,
 ): Promise<boolean> {
     if (!cm || sceneId === undefined) return false
-    const res = await cm.invokeService('applyCameraToView', { sceneId, viewId, name, withVisFlags })
+    const res = await cm.invokeService('applyCameraToView', { sceneId, viewId, name, withVisFlags, animate: true })
     return res?.ok === true
 }
 
@@ -100,7 +100,7 @@ export async function loadCameraFromFile(
     path: string,
 ): Promise<boolean> {
     if (!cm || sceneId === undefined) return false
-    const res = await cm.invokeService('loadCameraFromFile', { sceneId, viewId, path })
+    const res = await cm.invokeService('loadCameraFromFile', { sceneId, viewId, path, animate: true })
     return res?.ok === true
 }
 

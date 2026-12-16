@@ -667,3 +667,69 @@ TEST(ViewFitToBoxTest, MovesTheCameraBackForADeepBox)
     v.fitToBox(Vector4D(0, 0, 0), Vector4D(100, 100, dist0));
     EXPECT_DOUBLE_EQ(v.getViewDist(), dist0 * 3.0);
 }
+
+// --- Animated camera transition: end of the transition ---
+//
+// The interpolation steps fire drag-type events only; listeners that act on
+// the settled value (map box mode, symmetry, the inspector) learn the result
+// from the one settled "center" / "setCamera" pair fired when the transition
+// ends. The ended transition must also let go of its target: it used to stay
+// active after the timer expired, so a later finishCameraAnim() snapped the
+// view back to that old target.
+
+TEST(ViewCameraAnimTest, ExpiredTransitionSettlesOnceAndIsReleased)
+{
+    qsystest::getSharedMockTimer()->m_now = 0;
+
+    qsys::TTYView v;
+    v.setZoom(100.0);
+    PropChgRecorder rec;
+
+    qsys::CameraPtr pDest(MB_NEW qsys::Camera());
+    pDest->setZoom(200.0);
+    v.setCameraAnim(pDest, true);
+
+    tickTimerAt(250 * ONE_MS_NS);
+    EXPECT_EQ(rec.count("zoom"), 0);
+    EXPECT_EQ(rec.count("setCamera"), 0);
+
+    tickTimerAt(600 * ONE_MS_NS);
+    EXPECT_EQ(rec.count("setCamera"), 1);
+    EXPECT_FALSE(v.isCameraAnimActive());
+
+    // A later change elsewhere is not undone by a settle.
+    v.setZoom(50.0);
+    v.finishCameraAnim();
+    EXPECT_NEAR(v.getZoom(), 50.0, 1e-9);
+}
+
+TEST(ViewCameraAnimTest, FinishJumpsToTargetAndSettlesListeners)
+{
+    qsystest::getSharedMockTimer()->m_now = 0;
+
+    qsys::TTYView v;
+    v.setPerspec(false);
+    v.setViewCenter(Vector4D(0.0, 0.0, 0.0));
+    v.setZoom(100.0);
+    PropChgRecorder rec;
+
+    qsys::CameraPtr pDest(MB_NEW qsys::Camera());
+    pDest->setPerspec(true);
+    pDest->setCenter(Vector4D(10.0, 0.0, 0.0));
+    pDest->setZoom(200.0);
+    v.setCameraAnim(pDest, true);
+
+    // Attributes that are not interpolated switch at once.
+    EXPECT_TRUE(v.isPerspec());
+    EXPECT_EQ(rec.count("perspective"), 1);
+    EXPECT_TRUE(v.isCameraAnimActive());
+
+    // Finished before any timer tick: no step has run, and the settled
+    // events must still go out.
+    v.finishCameraAnim();
+    EXPECT_FALSE(v.isCameraAnimActive());
+    EXPECT_NEAR(v.getViewCenter().x(), 10.0, 1e-9);
+    EXPECT_NEAR(v.getZoom(), 200.0, 1e-9);
+    EXPECT_EQ(rec.count("center"), 1);
+    EXPECT_EQ(rec.count("setCamera"), 1);
+}

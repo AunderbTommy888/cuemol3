@@ -38,6 +38,8 @@ export interface SelectAndFocusMolArgs {
     selStr: string;
     /** True fits the view to the selection; false only centres on it. */
     zoom: boolean;
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export interface SelectAndFocusMolResult {
@@ -111,6 +113,8 @@ export function selectAndFocusMol(
             molId: args.molId,
             selStr: null,
             zoom: args.zoom,
+            // focusMolSelection animates by itself; do not wrap it here too.
+            animate: args.animate,
         }).ok;
     });
     return { ok };

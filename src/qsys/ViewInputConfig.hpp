@@ -87,6 +87,10 @@ namespace qsys {
     /// Hittest precision for mouse pick
     double m_dHitPrec;
 
+    /// Length of the animated view transitions (View::setCameraAnim) in
+    /// milli-seconds; zero or negative turns the animation off.
+    double m_dViewAnimMsec;
+
     /// Use the GPU ID-buffer pick pass when the backend supports it
     bool m_bGpuPick;
 
@@ -154,6 +158,9 @@ namespace qsys {
 
     void setHitPrec(double d) { m_dHitPrec = d; }
     double getHitPrec() const { return m_dHitPrec; }
+
+    void setViewAnimMsec(double d) { m_dViewAnimMsec = d; }
+    double getViewAnimMsec() const { return m_dViewAnimMsec; }
 
     void setGpuPick(bool b) { m_bGpuPick = b; }
     bool isGpuPick() const { return m_bGpuPick; }

@@ -21,6 +21,7 @@ vi.mock('@renderer/worker/server/services/helpers/makeSel', () => ({
 
 import { services } from './seq.service'
 import { makeSel } from '@renderer/worker/server/services/helpers/makeSel'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 const { toggleResidueSelection, rangeSelectResidues, centerOnResidue } = services
 
@@ -247,7 +248,7 @@ describe('centerOnResidue', () => {
         }
         const setViewCenter = vi.fn()
         const scene = { uid, getObject: vi.fn(() => mol) }
-        const view = { setViewCenter, getScene: () => scene }
+        const view = { setViewCenter, getScene: () => scene, ...viewAnimStubs() }
         const ctx = {
             sceMgr: {
                 getView: vi.fn(() => view),

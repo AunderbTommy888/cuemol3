@@ -239,6 +239,7 @@ export const SelectionPane: React.FC<SelectionPaneProps> = ({ collapsed, onToggl
             molId: selectedMolId!,
             selStr: null,
             zoom: false,
+            animate: true,
         });
     }, [cm, canCenter, activeSceneId, activeMolViewId, selectedMolId, currentSel]);
 

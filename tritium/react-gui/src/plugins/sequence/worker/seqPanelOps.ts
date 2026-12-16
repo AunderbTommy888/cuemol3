@@ -18,6 +18,7 @@ import { getSceneOrNull, getViewSceneObjOrNull } from '@renderer/worker/server/s
 import { makeSel } from '@renderer/worker/server/services/helpers/makeSel';
 import { withUndoTxn } from '@renderer/worker/server/services/withUndoTxn';
 import { recordOp } from '@renderer/worker/server/actions/serviceOps';
+import { withViewAnim } from '@renderer/worker/server/services/view/viewAnim';
 
 // --- toggleResidueSelection ---
 
@@ -151,6 +152,8 @@ export interface CenterOnResidueArgs {
     molId: number;
     chainName: string;
     residueIndex: string;
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export interface CenterOnResidueResult {
@@ -175,6 +178,6 @@ export function centerOnResidue(
         return { ok: false };
     }
     if (!pos) return { ok: false };
-    vsm.view.setViewCenter(pos);
+    withViewAnim(ctx, vsm.view, args.animate, () => vsm.view.setViewCenter(pos));
     return { ok: true };
 }

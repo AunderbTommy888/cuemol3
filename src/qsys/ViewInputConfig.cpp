@@ -24,6 +24,7 @@ ViewInputConfig::ViewInputConfig()
 {
   m_tbrad = 0.8;
   m_dHitPrec = 10.0;
+  m_dViewAnimMsec = 500.0;
   m_bGpuPick = true;
   m_pHoverHlColor = gfx::SolidColor::createRGB(1.0, 0.4, 0.6);
   m_pStyles = MB_NEW StyleSheet();

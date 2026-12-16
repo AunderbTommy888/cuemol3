@@ -54,11 +54,11 @@ export function useNaviContextMenu(): {
         let applied: AppliedSelResult | undefined;
         switch (action) {
             case 'centerAt':
-                await cm.invokeService('naviCenterAt', { viewId, x: hit.x, y: hit.y, z: hit.z });
+                await cm.invokeService('naviCenterAt', { viewId, x: hit.x, y: hit.y, z: hit.z, animate: true });
                 break;
             case 'centerAtSymm':
                 if (hit.symm_id != null) {
-                    await cm.invokeService('naviCenterAtSymm', { viewId, objId, rendId: hit.rend_id, atomId, symmId: hit.symm_id });
+                    await cm.invokeService('naviCenterAtSymm', { viewId, objId, rendId: hit.rend_id, atomId, symmId: hit.symm_id, animate: true });
                 }
                 break;
             case 'createSymmMol': {

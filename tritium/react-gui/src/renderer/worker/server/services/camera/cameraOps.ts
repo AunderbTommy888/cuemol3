@@ -25,7 +25,8 @@ import type { Scene } from '@cuemol/core/src/wrappers/Scene';
 import type { Camera } from '@cuemol/core/src/wrappers/Camera';
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext';
 import { withUndoTxn } from '../withUndoTxn';
-import { getSceneOrNull } from '@renderer/worker/server/services/helpers/sceneResolver';
+import { getSceneOrNull, getViewOrNull } from '@renderer/worker/server/services/helpers/sceneResolver';
+import { withViewAnim } from '@renderer/worker/server/services/view/viewAnim';
 import { recordOp } from '@renderer/worker/server/actions/serviceOps';
 import { isReservedCameraName, RESERVED_CAMERA_ERROR } from './currentCam';
 
@@ -201,6 +202,8 @@ export interface ApplyCameraToViewArgs {
     viewId: number;
     name: string;
     withVisFlags?: boolean;
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export interface ApplyCameraToViewResult {
@@ -222,7 +225,11 @@ export function applyCameraToView(
 
     // The view-camera transfer itself isn't undoable in UXP (camera apply
     // is a navigation, not a scene mutation). Vis-settings apply is.
-    try { scene.loadViewFromCam(args.viewId, args.name); }
+    try {
+        const view = getViewOrNull(ctx, args.viewId);
+        if (view) withViewAnim(ctx, view, args.animate, () => scene.loadViewFromCam(args.viewId, args.name));
+        else scene.loadViewFromCam(args.viewId, args.name);
+    }
     catch { return { ok: false }; }
 
     if (args.withVisFlags) {

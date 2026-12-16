@@ -7,6 +7,7 @@ vi.mock('@renderer/worker/server/services/helpers/makeSel', () => ({
 
 import { services } from '@renderer/worker/server/services/sceneTree/sceneTree.service'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 interface SceneOverrides {
     getObject?: ReturnType<typeof vi.fn>
@@ -21,6 +22,7 @@ function makeCtx(overrides: SceneOverrides = {}) {
     const rollbackUndoTxn = vi.fn()
     const mockView = {
         setViewCenter: vi.fn(),
+        ...viewAnimStubs(),
     }
     const setName = overrides.setName ?? vi.fn()
     const mockScene = {

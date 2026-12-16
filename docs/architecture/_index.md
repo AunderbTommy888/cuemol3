@@ -45,6 +45,12 @@ architecture, it belongs here.
   qsc には `<camera>` 要素の並び順として保存する (object / renderer と同じ仕組み)。
   save / apply の with show/hide 版を含むツールバー、drag での並べ替え、既存名の上書き挙動。
 
+- [view change の animation (slerp)](view-transition-animation.md) (日本語) --
+  GUI の camera 適用 / focus / center 移動を、現在の view から目標へ滑らかに移す animation にする。
+  `View::setCameraAnim` を EventManager の timer で回し (AnimMgr と同じ pump)、worker の `withViewAnim` が
+  既存の即時の計算を包む。opt-in の `animate`、補間中の event 種別と終了処理、settle の場所、
+  `ViewInputConfig.view_anim_msec` (0 で off)。
+
 - [Mol Struct の Properties](molstruct-inspector.md) (日本語) --
   Mol Struct pane の Properties で、1 つ選んだ chain / residue / atom を inspector に読み取り専用で出す
   (残基の二次構造、原子の座標・B-factor・occupancy など)。`MolResidue.getPropStr` を script に公開。

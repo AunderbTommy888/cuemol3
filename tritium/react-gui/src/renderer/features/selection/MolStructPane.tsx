@@ -463,6 +463,7 @@ export const MolStructPane: React.FC<MolStructPaneProps> = ({ collapsed, onToggl
             molId: selectedMolId!,
             selStr,
             zoom: false,
+            animate: true,
         });
     }, [cm, canApply, hasView, selectedIds, residueOrder, activeSceneId, activeMolViewId, selectedMolId]);
 
@@ -476,6 +477,7 @@ export const MolStructPane: React.FC<MolStructPaneProps> = ({ collapsed, onToggl
             molId: selectedMolId!,
             selStr,
             zoom: true,
+            animate: true,
         });
     }, [cm, canApply, hasView, selectedIds, residueOrder, activeSceneId, activeMolViewId, selectedMolId]);
 

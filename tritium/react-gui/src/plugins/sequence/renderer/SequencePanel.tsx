@@ -173,6 +173,7 @@ export const SequencePanel: BottomTabComponent = ({
                     molId: row.molUid,
                     chainName: row.chainName,
                     residueIndex,
+                    animate: true,
                 })
                 .catch((err: unknown) => {
                     console.warn('centerOnResidue failed:', err)

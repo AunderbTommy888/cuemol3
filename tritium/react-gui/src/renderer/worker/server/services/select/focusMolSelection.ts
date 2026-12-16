@@ -10,9 +10,11 @@
  */
 
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
+import type { GUIView } from '@cuemol/core/src/wrappers/GUIView'
 import { getSceneOrNull } from '@renderer/worker/server/services/helpers/sceneResolver'
 import { makeSel } from '@renderer/worker/server/services/helpers/makeSel'
 import { setViewXform } from '@renderer/worker/server/services/view/viewXform'
+import { withViewAnim } from '@renderer/worker/server/services/view/viewAnim'
 import { recordOp } from '@renderer/worker/server/actions/serviceOps'
 import { fail, ok } from '@renderer/worker/shared/result'
 import type { Result } from '@renderer/worker/shared/result'
@@ -25,6 +27,8 @@ export interface FocusMolSelectionArgs {
   selStr: string | null
   /** True fits the zoom and slab too; false only moves the centre. */
   zoom: boolean
+  /** Move the view as an animated transition (GUI callers). */
+  animate?: boolean
 }
 
 export type FocusMolSelectionResult = Result<Record<never, never>>
@@ -126,13 +130,17 @@ function selectionCentroid(ctx: WorkerContext, mol: unknown, sel: unknown): XYZ 
 export function focusMolSelection(ctx: WorkerContext, args: FocusMolSelectionArgs): FocusMolSelectionResult {
   const t = framingTarget(ctx, args.sceneId, args.viewId, args.molId, args.selStr)
   if ('error' in t) return fail(t.error, 'invalid-args')
-  if (args.zoom) {
-    t.mol.fitView2(t.view, t.sel)
-  } else {
+  const moved = withViewAnim(ctx, t.view as GUIView, args.animate, (): FocusMolSelectionResult => {
+    if (args.zoom) {
+      t.mol.fitView2(t.view, t.sel)
+      return ok()
+    }
     const c = selectionCentroid(ctx, t.mol, t.sel)
     if (!c) return fail('The selection matches no atoms.', 'invalid-args')
     if (!setViewXform(ctx, { viewId: args.viewId, center: c }).ok) return fail('The view could not be changed.', 'native')
-  }
+    return ok()
+  })
+  if (!moved.ok) return moved
   recordOp(ctx, args.sceneId, 'focus_selection', { objId: args.molId, selection: args.selStr, zoom: args.zoom }, ['objId'])
   return ok()
 }

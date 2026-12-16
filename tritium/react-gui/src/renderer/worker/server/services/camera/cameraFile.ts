@@ -20,7 +20,8 @@ import type { Scene } from '@cuemol/core/src/wrappers/Scene';
 import type { Camera } from '@cuemol/core/src/wrappers/Camera';
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext';
 import { withUndoTxn } from '../withUndoTxn';
-import { getSceneOrNull } from '@renderer/worker/server/services/helpers/sceneResolver';
+import { getSceneOrNull, getViewOrNull } from '@renderer/worker/server/services/helpers/sceneResolver';
+import { withViewAnim } from '@renderer/worker/server/services/view/viewAnim';
 import { safeRead } from '@renderer/worker/server/services/helpers/safeRead';
 import { recordOp } from '@renderer/worker/server/actions/serviceOps';
 import { isReservedCameraName, RESERVED_CAMERA_ERROR, syncCurrentCam } from './currentCam';
@@ -45,6 +46,8 @@ export interface LoadCameraFromFileArgs {
     /** Active view uid -- UXP also calls loadViewFromCam after load. */
     viewId: number;
     path: string;
+    /** Move the view to the loaded camera as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export interface LoadCameraFromFileResult {
@@ -80,7 +83,11 @@ export function loadCameraFromFile(
         // UXP loadCamImpl applies the loaded camera to the active view + loads
         // vis settings. We replicate the apply-to-view; vis flags apply only
         // when present (mirrors aVisflags=true branch).
-        try { scene.loadViewFromCam(args.viewId, finalName); } catch { /* ignore */ }
+        // No view: the camera is still registered (the apply is best effort).
+        try {
+            const view = getViewOrNull(ctx, args.viewId);
+            if (view) withViewAnim(ctx, view, args.animate, () => scene.loadViewFromCam(args.viewId, finalName));
+        } catch { /* ignore */ }
         try {
             const fresh = getCameraRef(scene, finalName);
             if (fresh && fresh.vis_size > 0) fresh.loadVisSettings(scene);

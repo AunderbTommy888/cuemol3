@@ -7,7 +7,7 @@
 
 export {
     allocUid, resetFakeUids,
-    fakeRenderer, fakeObject, fakeView, fakeCamera, fakeScene,
+    fakeRenderer, fakeObject, fakeView, fakeCamera, fakeScene, viewAnimStubs,
 } from './fakes';
 export type {
     CallLog,

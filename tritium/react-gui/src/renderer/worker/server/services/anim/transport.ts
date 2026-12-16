@@ -25,6 +25,7 @@ import { ANIM_PROGRESS_CHANNEL, type AnimProgressUpdate } from "@renderer/worker
 import { readMgrState, readPlayState } from "./read";
 import { describeResolveFailure } from "./timeRefGraph";
 import { noMgrFail } from "./types";
+import { settleViewAnim } from "@renderer/worker/server/services/view/viewAnim";
 import type {
   AnimGoTimeArgs,
   AnimPauseArgs,
@@ -209,6 +210,8 @@ export function play(ctx: WorkerContext, args: AnimPlayArgs): AnimTransportResul
   if (!view) return fail("view not found", "not-found");
   const blocked = unresolvedChain(mgr, "play");
   if (blocked !== null) return fail(blocked, "invalid-args");
+  // The view transition timer would fight the playback over the camera.
+  settleViewAnim(view);
   syncStartCam(ctx, args.sceneId, mgr, args.viewId);
   try {
     mgr.start(view);
@@ -257,6 +260,7 @@ export function goTime(ctx: WorkerContext, args: AnimGoTimeArgs): AnimTransportR
   const tv = ctx.svc.createObj("TimeValue") as TimeValue | null;
   if (!tv) return fail("TimeValue create failed", "native");
   tv.millisec = Math.max(0, args.ms);
+  settleViewAnim(view);
   syncStartCam(ctx, args.sceneId, mgr, args.viewId);
   try {
     mgr.goTime(tv, view);

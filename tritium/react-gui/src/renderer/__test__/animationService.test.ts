@@ -15,6 +15,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { WorkerContext } from "@renderer/worker/server/types/WorkerContext";
 import { services } from "@renderer/worker/server/services/anim/anim.service";
 import { pasteElement } from "@renderer/worker/server/services/anim/edit";
+import { viewAnimStubs } from "@renderer/worker/testing";
 
 function tv(ms: number) {
   return { millisec: ms };
@@ -120,7 +121,7 @@ function makeCtx(opts: {
     commitUndoTxn,
     rollbackUndoTxn,
   };
-  const view = { __view: true };
+  const view = { __view: true, ...viewAnimStubs() };
   // Each createObj('TimeValue') yields a fresh value (recorded in order); any
   // other class yields the shared `createdObj` (the new AnimObj under test).
   const createdTimeValues: { millisec: number }[] = [];

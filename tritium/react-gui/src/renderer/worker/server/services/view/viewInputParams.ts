@@ -1,13 +1,13 @@
 // Runs in Web Worker thread. Wrappers are sync (no await on C++ wrappers).
 //
-// App-level view-input scalars (turntable-rotation sensitivity `tbrad` and
-// pick precision `hitprec`), backed by the global singleton ViewInputConfig
+// App-level view-input scalars (turntable-rotation sensitivity `tbrad`, pick
+// precision `hitprec` and the GUI view transition length `view_anim_msec`), backed by the global singleton ViewInputConfig
 // service (UXP `config-mouse.js` parity). Mirrors UXP's two-step write: set the
 // live singleton AND persist into the "user" style set under "UserViewConf.*"
 // so the value survives across sessions (saved to the user style file on
 // window close; re-applied at startup when the input style is set).
 //
-// tbrad / hitprec are properties of the singleton, so they are global -- one
+// They are properties of the singleton, so they are global -- one
 // setter affects all views. No undo transaction (global app config).
 
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext';
@@ -22,6 +22,8 @@ const STYLE = 'UserViewConf';
 export interface ViewInputParams {
     tbrad: number;
     hitprec: number;
+    /** Length of the GUI view transitions in msec; 0 turns them off. */
+    viewAnimMsec: number;
 }
 
 export interface ViewInputParamsResult {
@@ -32,13 +34,14 @@ export interface ViewInputParamsResult {
 export interface SetViewInputParamsArgs {
     tbrad?: number;
     hitprec?: number;
+    viewAnimMsec?: number;
 }
 
 export interface SetGpuPickEnabledArgs {
     enabled: boolean;
 }
 
-const FALLBACK: ViewInputParams = { tbrad: 0.8, hitprec: 10.0 };
+const FALLBACK: ViewInputParams = { tbrad: 0.8, hitprec: 10.0, viewAnimMsec: 500 };
 
 function getVic(ctx: WorkerContext): ViewInputConfig | null {
     return ctx.svc.getService('ViewInputConfig') as ViewInputConfig | null;
@@ -51,7 +54,7 @@ export function getViewInputParams(ctx: WorkerContext, _args: Record<string, nev
         return { ok: false, params: FALLBACK };
     }
     try {
-        return { ok: true, params: { tbrad: vic.tbrad, hitprec: vic.hitprec } };
+        return { ok: true, params: { tbrad: vic.tbrad, hitprec: vic.hitprec, viewAnimMsec: vic.view_anim_msec } };
     } catch (e) {
         log.warn('getViewInputParams read failed:', e);
         return { ok: false, params: FALLBACK };
@@ -99,6 +102,12 @@ export function setViewInputParams(ctx: WorkerContext, args: SetViewInputParamsA
         if (valid(args.hitprec)) {
             vic.hitprec = args.hitprec;
             ctx.styleMgr.setStyleValue(GLOBAL_SCOPE, WRITE_SET, `${STYLE}.hitprec`, String(args.hitprec));
+        }
+        // Zero is valid here: it turns the transitions off.
+        const msec = args.viewAnimMsec;
+        if (msec !== undefined && Number.isFinite(msec) && msec >= 0) {
+            vic.view_anim_msec = msec;
+            ctx.styleMgr.setStyleValue(GLOBAL_SCOPE, WRITE_SET, `${STYLE}.view_anim_msec`, String(msec));
         }
         return { ok: true };
     } catch (e) {

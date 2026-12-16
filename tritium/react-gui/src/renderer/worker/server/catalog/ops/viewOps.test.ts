@@ -21,6 +21,7 @@ import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
 import type { OpContext } from '../op'
 import { focusSelection, setView } from './viewOps'
 import { setFrame } from './moreOps'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 const oc = { sceneId: 1, viewId: 2, callId: 'c', markMutated: vi.fn() } as unknown as OpContext
 
@@ -33,7 +34,7 @@ describe('focus_selection', () => {
       set sel(v: unknown) { setSel(v) },
     }
     scene.getObject = () => mol
-    const view = {}
+    const view = viewAnimStubs()
     const ctx = { sceMgr: { getView: () => view } } as unknown as WorkerContext
 
     const res = await focusSelection.run(ctx, { objId: 10, selection: 'resi 10:20', zoom: null }, oc)
@@ -63,7 +64,7 @@ describe('set_frame', () => {
 
 describe('set_view', () => {
   it('reports the rotation as [a, x, y, z], the order rotation= takes back', async () => {
-    const view = { zoom: 30, slab: 40, distance: 200, center: { x: 1, y: 2, z: 3 }, rotation: { a: 0.70710678, x: 0, y: 0.70710678, z: 0 } }
+    const view = { ...viewAnimStubs(), zoom: 30, slab: 40, distance: 200, center: { x: 1, y: 2, z: 3 }, rotation: { a: 0.70710678, x: 0, y: 0.70710678, z: 0 } }
     const ctx = { sceMgr: { getView: () => view } } as unknown as WorkerContext
     const none = { zoom: null, slab: null, distance: null, center: null, rotation: null, fitSlab: null, objId: null }
 
