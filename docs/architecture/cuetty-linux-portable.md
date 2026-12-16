@@ -49,6 +49,11 @@ cuetty-<version>-linux-x64/
 
 `.github/workflows/build_linux.yml`:
 
+`cuetty_portable` と `cuetty_portable_check` は develop への push、tag、手動実行のときだけ走る
+(feature branch の push では skip)。required status check ではないので job ごと skip してよく、
+feature branch の push ごとの約 8 分を省く。manylinux の gcc だけで起きるビルド失敗は develop の
+run で分かる。
+
 - `cuetty_portable`: manylinux のコンテナで deplibs → umbreon → MeshMS → libcuemol2 → cuetty を
   ビルドし、tarball を artifact にする。
 - `cuetty_portable_check`: 素の `rockylinux:8` と `ubuntu:22.04` で tarball を展開し、

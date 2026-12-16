@@ -276,8 +276,12 @@ jobs:
   # deplibs bundle, then packaged as cuetty-<version>-linux-x64.tar.gz. Only
   # libcuemol2 and cuetty are built (CUEMOL2_CLI_ONLY): no Python / node.js
   # bindings and no tests, which the Ubuntu job above covers.
+  # Runs only on the release cadence (develop / tags / manual dispatch), like
+  # DO_PACKAGE above: feature-branch pushes skip it. It is not a required
+  # status check, so skipping the whole job is safe here.
   cuetty_portable:
     name: 'cuetty portable (manylinux_2_28 x64)'
+    if: github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: changes
     runs-on: ubuntu-22.04
     container: quay.io/pypa/manylinux_2_28_x86_64
@@ -396,6 +400,7 @@ jobs:
   # LD_LIBRARY_PATH: the oldest target (Rocky 8, glibc 2.28) and an Ubuntu.
   cuetty_portable_check:
     name: 'cuetty portable check (${{ matrix.image }})'
+    if: github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: [changes, cuetty_portable]
     runs-on: ubuntu-22.04
     container: ${{ matrix.image }}
