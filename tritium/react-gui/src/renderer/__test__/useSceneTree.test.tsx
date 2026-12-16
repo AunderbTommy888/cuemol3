@@ -207,7 +207,7 @@ const WIRE_CASES: WireCase[] = [
         name: 'focusNodes',
         run: (r) => r.focusNodes(5, ['42', '100']),
         channel: 'focusOnNodes',
-        payload: { sceneId: SCENE_ID, viewId: 5, nodeIds: [42, 100] },
+        payload: { sceneId: SCENE_ID, viewId: 5, nodeIds: [42, 100], animate: true },
     },
     {
         name: 'deleteNode (renderer)',

@@ -10,6 +10,7 @@ import { getViewSceneOrNull, getViewSceneObjOrNull } from '@renderer/worker/serv
 import { withUndoTxn } from '../withUndoTxn';
 import { quoteSelName } from '@renderer/worker/server/services/helpers/selName';
 import { recordOp } from '@renderer/worker/server/actions/serviceOps';
+import { withViewAnim } from '@renderer/worker/server/services/view/viewAnim';
 
 /**
  * Granularity of an atom context-menu selection. Canonical source for the
@@ -70,19 +71,25 @@ function buildSelStr(mol: MolCoord, atomId: number, mode: SelectMode): string | 
 
 // ---- services ----
 
-export interface NaviCenterAtArgs { viewId: number; x: number; y: number; z: number; }
+export interface NaviCenterAtArgs {
+    viewId: number; x: number; y: number; z: number;
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
+}
 
 export function naviCenterAt(ctx: WorkerContext, args: NaviCenterAtArgs): { ok: boolean } {
     const vs = getViewSceneOrNull(ctx, args.viewId);
     if (!vs) return { ok: false };
     const pos = ctx.svc.createObj('Vector') as Vector;
     pos.set3(args.x, args.y, args.z);
-    vs.view.setViewCenter(pos);
+    withViewAnim(ctx, vs.view, args.animate, () => vs.view.setViewCenter(pos));
     return { ok: true };
 }
 
 export interface NaviCenterAtSymmArgs {
     viewId: number; objId: number; rendId: number; atomId: number; symmId: number;
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export function naviCenterAtSymm(ctx: WorkerContext, args: NaviCenterAtSymmArgs): { ok: boolean } {
@@ -96,7 +103,7 @@ export function naviCenterAtSymm(ctx: WorkerContext, args: NaviCenterAtSymmArgs)
     const matrix = rend.getXformMatrix(args.symmId);
     pos.w = 1.0;
     const transformedPos = matrix.mulvec(pos);
-    vsm.view.setViewCenter(transformedPos);
+    withViewAnim(ctx, vsm.view, args.animate, () => vsm.view.setViewCenter(transformedPos));
     return { ok: true };
 }
 

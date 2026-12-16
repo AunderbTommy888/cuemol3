@@ -16,6 +16,7 @@ import type { GUIView } from '@cuemol/core/src/wrappers/GUIView';
 import type { Vector } from '@cuemol/core/src/wrappers/Vector';
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext';
 import { recordOp } from '@renderer/worker/server/actions/serviceOps';
+import { settleViewAnim } from './viewAnim';
 
 /**
  * Transform-related `qsys::View` props this service touches. The generated
@@ -137,6 +138,19 @@ function getViewAccess(ctx: WorkerContext, viewId: number): ViewXformAccess | nu
     return view as unknown as ViewXformAccess;
 }
 
+/**
+ * The view for an immediate write: a running GUI transition is jumped to its
+ * target first, so the write lands on the target and is not overwritten by
+ * the next animation frame. Not for reads: `getViewXform` is refetched on
+ * every view event and would cut each transition short.
+ */
+function getViewForWrite(ctx: WorkerContext, viewId: number): ViewXformAccess | null {
+    const view = ctx.sceMgr.getView(viewId) as GUIView | null;
+    if (!view) return null;
+    settleViewAnim(view);
+    return view as unknown as ViewXformAccess;
+}
+
 export function getViewXform(ctx: WorkerContext, args: GetViewXformArgs): ViewXformResult {
     const view = getViewAccess(ctx, args.viewId);
     if (!view) return EMPTY_XFORM;
@@ -153,7 +167,7 @@ export function getViewXform(ctx: WorkerContext, args: GetViewXformArgs): ViewXf
 }
 
 export function setViewXform(ctx: WorkerContext, args: SetViewXformArgs): SetViewXformResult {
-    const view = getViewAccess(ctx, args.viewId);
+    const view = getViewForWrite(ctx, args.viewId);
     if (!view) return { ok: false };
     if (args.rotation !== undefined) {
         const q = ctx.svc.createObj('Quat') as unknown as { a: number; x: number; y: number; z: number };
@@ -184,7 +198,7 @@ export function setViewXform(ctx: WorkerContext, args: SetViewXformArgs): SetVie
  * not carried over, they cut off large structures.
  */
 export function nudgeViewXform(ctx: WorkerContext, args: NudgeViewXformArgs): NudgeViewXformResult {
-    const view = getViewAccess(ctx, args.viewId);
+    const view = getViewForWrite(ctx, args.viewId);
     if (!view) return { ok: false, zoom: 0, slab: 0, distance: 0 };
     if (args.distance) view.distance = Math.max(0, view.distance + args.distance);
     if (args.slab) view.slab = Math.max(0, view.slab + args.slab);
@@ -203,7 +217,7 @@ function sceneIdOfView(view: unknown): number | null {
 }
 
 export function rotateView(ctx: WorkerContext, args: RotateViewArgs): RotateViewResult {
-    const view = getViewAccess(ctx, args.viewId);
+    const view = getViewForWrite(ctx, args.viewId);
     if (!view) return { ok: false };
     view.rotateView(args.rotX, args.rotY, args.rotZ);
     const sceneId = sceneIdOfView(view);
@@ -223,7 +237,7 @@ export function rotateView(ctx: WorkerContext, args: RotateViewArgs): RotateView
  * the caller can keep its (x, y, z) fields in sync.
  */
 export function translateView(ctx: WorkerContext, args: TranslateViewArgs): TranslateViewResult {
-    const view = getViewAccess(ctx, args.viewId);
+    const view = getViewForWrite(ctx, args.viewId);
     if (!view) return { ok: false, centerX: 0, centerY: 0, centerZ: 0 };
     if (args.dragging ?? true) view.translateViewDrag(args.dx, args.dy, args.dz);
     else view.translateView(args.dx, args.dy, args.dz);

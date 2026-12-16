@@ -21,6 +21,7 @@ vi.mock('@renderer/worker/server/actions/serviceOps', () => ({ recordOp: vi.fn()
 import { services } from '@renderer/worker/server/services/select/select.service'
 import { makeSel } from '@renderer/worker/server/services/helpers/makeSel'
 import { recordOp } from '@renderer/worker/server/actions/serviceOps'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 const { applyMolSelString, selectAndFocusMol, focusMolSelection } = services
 
@@ -130,7 +131,7 @@ function framingMol(current: string) {
         getRendererByType: vi.fn(() => ({})),
         createRenderer: vi.fn(),
     }
-    const view = {}
+    const view = viewAnimStubs()
     const scene = { ...makeUndoScene(100), getObject: vi.fn(() => mol) }
     const ctx = makeCtx({ scene, view: view as never })
     return { ctx, mol, setSel, fitView2, view, scene }

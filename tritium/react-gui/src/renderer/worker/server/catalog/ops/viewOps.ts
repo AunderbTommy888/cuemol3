@@ -16,6 +16,8 @@ import { fitDistanceForSlab } from '@renderer/worker/server/services/view/framin
 import { listSceneObjects } from '@renderer/worker/server/services/scene/listSceneObjects'
 import { focusMolSelection, framingTarget } from '@renderer/worker/server/services/select/focusMolSelection'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
+import type { GUIView } from '@cuemol/core/src/wrappers/GUIView'
+import { settleViewAnim } from '@renderer/worker/server/services/view/viewAnim'
 import { VIEW_UNREADABLE } from '../errors'
 import { defineOp } from '../op'
 import type { OpOutcome } from '../op'
@@ -256,6 +258,8 @@ export const orientView = defineOp({
   run(ctx, args, oc) {
     const t = framingTarget(ctx, oc.sceneId, oc.viewId, args.objId, args.selection)
     if ('error' in t) return { ok: false, error: t.error }
+    // orientView reads the view's axes, so a running transition ends first.
+    settleViewAnim(t.view as GUIView)
     t.mol.orientView(t.view, t.sel)
     return { ok: true }
   },

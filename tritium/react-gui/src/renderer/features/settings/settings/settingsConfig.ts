@@ -8,8 +8,8 @@
  * - `atomLabel.*` -> StyleManager `DefaultLabel.*` via AppSettingsContext
  * - `rendering.povray*` / `blendpng` -> RenderConfigContext (electron-store)
  * - `input.device` -> ViewInputConfigContext (electron-store + C++)
- * - `mouse.xyRotSensitivity` / `mouse.pickPrecision` -> ViewInputConfig
- *   `tbrad` / `hitprec` via AppSettingsContext
+ * - `mouse.xyRotSensitivity` / `mouse.pickPrecision` / `view.transitionMsec`
+ *   -> ViewInputConfig `tbrad` / `hitprec` / `view_anim_msec` via AppSettingsContext
  *
  * The atom-label and view-input values are user-defined STYLE values,
  * persisted to the user style file on window close (UXP parity), not to
@@ -262,6 +262,16 @@ export const SETTINGS: SettingDef[] = [
     category: 'input.mouse',
     control: { kind: 'number', min: 1, max: 50, step: 1, unit: 'px' },
   },
+  {
+    key: 'view.transitionMsec',
+    label: 'View Transition Length',
+    description:
+      'Length of the animated view change when a camera is applied, or when Focus / Center ' +
+      'moves the view from the scene tree, the selection panes, the 3D view menu or the ' +
+      'sequence panel. 0 switches the animation off.',
+    category: 'input.mouse',
+    control: { kind: 'number', min: 0, max: 3000, step: 50, unit: 'ms' },
+  },
   // --- Display > Compatibility ---
   {
     key: 'newScene.legacyMode',
@@ -367,6 +377,7 @@ export const DEFAULTS: Record<string, string | number | boolean> = {
   'input.device': INPUT_DEVICE_PREF_LABELS.auto,
   'mouse.xyRotSensitivity': 0.8,
   'mouse.pickPrecision': 10.0,
+  'view.transitionMsec': 500,
   'picking.gpuPicking': true,
   'picking.hoverInfo': true,
   'picking.hoverHighlight': true,
@@ -431,11 +442,12 @@ export const LABEL_DEFAULT_SETTING_KEYS: Record<string, keyof LabelDefaults> = {
 }
 
 // --- View-input scalar settings ---
-// Backed by ViewInputConfig `tbrad` / `hitprec` via AppSettingsContext.
+// Backed by ViewInputConfig `tbrad` / `hitprec` / `view_anim_msec` via AppSettingsContext.
 
 export const VIEW_INPUT_PARAM_SETTING_KEYS: Record<string, keyof ViewInputParams> = {
   'mouse.xyRotSensitivity': 'tbrad',
   'mouse.pickPrecision': 'hitprec',
+  'view.transitionMsec': 'viewAnimMsec',
 }
 
 // --- 3D view picking preferences ---

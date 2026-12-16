@@ -23,6 +23,7 @@ import { enumerateObjectRenderers, listGroupChildRenderers } from '@renderer/wor
 import { collectGroupMemberUids } from '@renderer/worker/server/services/helpers/rendGroup';
 import { invalidNameReason } from '@renderer/worker/shared/nodeName';
 import { displayedMapFitBox, fitViewToMap } from '@renderer/worker/server/services/map/mapFit';
+import { withViewAnim } from '@renderer/worker/server/services/view/viewAnim';
 
 export interface FocusOnNodeArgs {
     sceneId: number;
@@ -31,6 +32,8 @@ export interface FocusOnNodeArgs {
     nodeType: SceneNodeType;
     /** False when the caller records the op itself (`focusOnNodes`). */
     record?: boolean;
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export interface FocusOnNodeResult {
@@ -42,6 +45,8 @@ export interface FocusOnNodesArgs {
     viewId: number;
     /** Uids of objects, renderers or renderer groups, in any mix. */
     nodeIds: number[];
+    /** Move the view as an animated transition (GUI callers). */
+    animate?: boolean;
 }
 
 export interface FocusOnNodesResult {
@@ -174,7 +179,13 @@ export function focusOnNode(ctx: WorkerContext, args: FocusOnNodeArgs): FocusOnN
     if (args.record !== false && (args.nodeType === 'object' || args.nodeType === 'renderer' || args.nodeType === 'rendGroup')) {
         recordOp(ctx, scene.uid, 'focus_node', { nodeId: args.nodeId, nodeType: args.nodeType }, ['nodeId']);
     }
+    // The fit box is measured in the view's axes, so the measure and the fit
+    // run together inside the transition.
+    return withViewAnim(ctx, view, args.animate, () => fitViewToNode(ctx, scene, view, args));
+}
 
+/** The view move of `focusOnNode` (no recording, no animation). */
+function fitViewToNode(ctx: WorkerContext, scene: Scene, view: GUIView, args: FocusOnNodeArgs): FocusOnNodeResult {
     if (args.nodeType === 'object') {
         const obj = scene.getObject(args.nodeId) as CueMolObject | null;
         if (!obj) return { ok: false };
@@ -319,9 +330,20 @@ export function focusOnNodes(ctx: WorkerContext, args: FocusOnNodesArgs): FocusO
 
     if (nodes.length === 1) {
         const [n] = nodes;
-        return focusOnNode(ctx, { sceneId: args.sceneId, viewId: args.viewId, nodeId: n.id, nodeType: n.type, record: false });
+        // focusOnNode animates by itself; wrapping it here too would nest.
+        return focusOnNode(ctx, { sceneId: args.sceneId, viewId: args.viewId, nodeId: n.id, nodeType: n.type, record: false, animate: args.animate });
     }
 
+    return withViewAnim(ctx, view, args.animate, () => fitViewToNodes(ctx, scene, view, nodes));
+}
+
+/** The view move of `focusOnNodes` for two or more nodes. */
+function fitViewToNodes(
+    ctx: WorkerContext,
+    scene: Scene,
+    view: GUIView,
+    nodes: { id: number; type: 'object' | 'renderer' }[],
+): FocusOnNodesResult {
     const lo = [Infinity, Infinity, Infinity];
     const hi = [-Infinity, -Infinity, -Infinity];
     for (const n of nodes) {

@@ -225,6 +225,7 @@ describe('SelectionPane', () => {
             molId: 11,
             selStr: null,
             zoom: false,
+            animate: true,
         })
         unmount()
     })

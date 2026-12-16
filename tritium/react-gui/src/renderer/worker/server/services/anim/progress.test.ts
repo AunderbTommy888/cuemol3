@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ANIM_PROGRESS_CHANNEL } from '@renderer/worker/shared/animTypes'
 import type { AnimMgrState } from '@renderer/worker/shared/animTypes'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 const postMessage = vi.fn()
 vi.stubGlobal('self', { postMessage })
@@ -47,7 +48,7 @@ function ctxWith(m: unknown) {
   const ctx = {
     sceMgr: {
       getScene: () => scene,
-      getView: () => ({ uid: 7 }),
+      getView: () => ({ uid: 7, ...viewAnimStubs() }),
     },
   }
   return { ctx: ctx as never, close: () => { scene = null } }

@@ -129,7 +129,7 @@ export function useSceneTreeNodeOps(
                 return found ? [found.numId] : []
             })
             if (nodeIds.length === 0) return false
-            const res = await cm.invokeService('focusOnNodes', { sceneId: sid, viewId, nodeIds })
+            const res = await cm.invokeService('focusOnNodes', { sceneId: sid, viewId, nodeIds, animate: true })
             return res?.ok === true
         },
         [cm, sceneIdRef, tree],

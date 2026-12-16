@@ -48,7 +48,7 @@ const DEFAULT_LABELS: LabelDefaults = {
   italic: false,
 }
 
-const DEFAULT_VIEW_INPUT: ViewInputParams = { tbrad: 0.8, hitprec: 10.0 }
+const DEFAULT_VIEW_INPUT: ViewInputParams = { tbrad: 0.8, hitprec: 10.0, viewAnimMsec: 500 }
 
 const AppSettingsContext = createContext<AppSettingsContextValue | null>(null)
 

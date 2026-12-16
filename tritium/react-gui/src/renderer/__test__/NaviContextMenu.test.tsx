@@ -146,7 +146,7 @@ describe('useNaviContextMenu', () => {
         await act(async () => {
             await hookHandle.result.openContextMenu(hit, 1, 0, 0);
         });
-        expect(callsFor('naviCenterAt')).toContainEqual({ viewId: 1, x: hit.x, y: hit.y, z: hit.z });
+        expect(callsFor('naviCenterAt')).toContainEqual({ viewId: 1, x: hit.x, y: hit.y, z: hit.z, animate: true });
     });
 
     it('dispatches centerAtSymm', async () => {
@@ -156,7 +156,7 @@ describe('useNaviContextMenu', () => {
             await hookHandle.result.openContextMenu(hit, 1, 0, 0);
         });
         expect(callsFor('naviCenterAtSymm')).toContainEqual({
-            viewId: 1, objId: hit.obj_id, rendId: hit.rend_id, atomId: hit.atom_id, symmId: 3,
+            viewId: 1, objId: hit.obj_id, rendId: hit.rend_id, atomId: hit.atom_id, symmId: 3, animate: true,
         });
     });
 

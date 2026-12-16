@@ -18,6 +18,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
 import { services } from '@renderer/worker/server/services/view/view.service'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 const { getViewXform, setViewXform, nudgeViewXform, rotateView, translateView } = services
 
@@ -31,6 +32,7 @@ function makeView() {
     const translateViewDragSpy = vi.fn()
     const center = { x: 1, y: 2, z: 3 }
     const view = {
+        ...viewAnimStubs(),
         get zoom() {
             return 50
         },
@@ -149,6 +151,7 @@ describe('viewXform.setViewXform restoring a camera', () => {
         // zoom), the order PyMOL's set_view relies on.
         const order: string[] = []
         const view = {
+            ...viewAnimStubs(),
             setRotQuat: (q: { a: number; x: number; y: number; z: number }) => order.push(`rot ${q.a} ${q.x} ${q.y} ${q.z}`),
             set center(_v: unknown) { order.push('center') },
             set distance(v: number) { order.push(`distance ${v}`) },
@@ -178,6 +181,7 @@ describe('viewXform.nudgeViewXform', () => {
     it('adds to the real value and returns the value after the view limits it', () => {
         let slab = 9990
         const view = {
+            ...viewAnimStubs(),
             zoom: 50,
             distance: 200,
             get slab() { return slab },

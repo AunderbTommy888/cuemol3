@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { services } from '@renderer/worker/server/services/camera/camera.service'
 import type { WorkerContext } from '@renderer/worker/server/types/WorkerContext'
+import { viewAnimStubs } from '@renderer/worker/testing'
 
 interface BuildCtxOpts {
     existingNames?: string[]
@@ -38,7 +39,8 @@ function buildCtx(opts: BuildCtxOpts = {}) {
         hasCamera, getCameraRef,
     }
     const getScene = vi.fn(() => (opts.sceneOk === false ? null : scene))
-    const ctx = { sceMgr: { getScene } } as unknown as WorkerContext
+    const view = viewAnimStubs()
+    const ctx = { sceMgr: { getScene, getView: () => view } } as unknown as WorkerContext
 
     return {
         ctx, scene, camera,
