@@ -5,7 +5,7 @@
  * A plugin is a manifest plus the React pieces the manifest names. The
  * manifest is plain data in the shape a `plugin.json` would have, so the
  * same declarations survive a later move to a loaded-at-runtime plugin
- * (docs/plans/260908-tritium-plugin-system-plan.md Phase A) without being
+ * (docs/plans/260908-tritium-plugin-system-plan.md Phase 3) without being
  * rewritten.
  */
 

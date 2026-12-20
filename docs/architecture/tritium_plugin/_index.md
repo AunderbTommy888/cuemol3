@@ -3,8 +3,7 @@
 react-gui の機能を **plugin 単位**で足し外しできるようにする仕組みと、その書き方。
 
 対象は **JS/TS レーンのみ**で、plugin は**ビルド時にアプリへ同梱**される
-([`docs/plans/260908-tritium-plugin-system-plan.md`](../../plans/260908-tritium-plugin-system-plan.md)
-の Phase 0)。実行時ロード (別 bundle の `import()` / custom protocol / userData
+(計画は [`docs/plans/260908-tritium-plugin-system-plan.md`](../../plans/260908-tritium-plugin-system-plan.md))。実行時ロード (別 bundle の `import()` / custom protocol / userData
 sideload) と **C++ plugin (dlopen) は未実装**。C++ レーンが入るときは
 `docs/architecture/` に別ディレクトリを作る。
 
@@ -51,7 +50,7 @@ PyMOL のパーサ (`parsing.py` / `parser.py` / `shortcut.py`) を TS へ移植
 
 `mdtools` はその例外で、専用の C++ module (`src/modules/mdtools/`、`Trajectory` /
 `TrajBlock` と 4 つの reader) を持つ最初の plugin。C++ レーン
-([プラン](../../plans/260908-tritium-plugin-system-plan.md) の Phase A') が未実装なので
+([プラン](../../plans/260908-tritium-plugin-system-plan.md) の native plugin) が未実装なので
 module は常時ロードされたままで、**現状 plugin が gate するのは GUI だけ**
 (メニュー項目・bottom tab・dialog・worker service の呼び出し口)。無効にしても、既に
 読み込まれている `Trajectory` は描画され続ける。
@@ -79,4 +78,4 @@ undo/redo の一時抑止。似たものを書くときの一番大きい実例�
 - [キーボードショートカットの所有者](../keyboard-shortcuts.md) -- plugin の accelerator が乗る経路
 - [`docs/migration/ui-style-guide.md`](../../migration/ui-style-guide.md) -- plugin の UI が守る規約
 - [`docs/plans/260908-tritium-plugin-system-plan.md`](../../plans/260908-tritium-plugin-system-plan.md) --
-  全体計画。実行時ロード (Phase A)、C++ レーン (Phase A')、packaging、却下した案
+  未実装の計画。native plugin と配布の版 (Phase 1: Python、Phase 2: legacy component)、JS/TS の実行時ロード (Phase 3)
