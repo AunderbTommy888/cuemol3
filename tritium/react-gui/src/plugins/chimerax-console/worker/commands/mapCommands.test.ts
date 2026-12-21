@@ -8,7 +8,8 @@
  * step 1), and an `unzone` that empties the boundary selection -- which
  * means every atom of the molecule -- instead of the molecule name; a
  * keyword the console does not do that throws away the rest of the command
- * (`color tan` after `encloseVolume`); and an EDS map left in CueMol's blue
+ * (`color tan` after `showOutlineBox`); an `encloseVolume` that is not turned
+ * into the level enclosing that volume; and an EDS map left in CueMol's blue
  * box instead of ChimeraX's grey mesh of the whole map at its top 1% level;
  * and `sdLevel` / `rmsLevel` written as sigmas (`siglevel`, a top fraction
  * on a cryo-EM map) instead of the map value ChimeraX works out.
@@ -58,7 +59,10 @@ vi.mock('@renderer/worker/server/services/props/read', () => ({
   }),
 }))
 vi.mock('@renderer/worker/server/services/helpers/sceneResolver', () => ({
-  getSceneOrNull: () => ({ getObject: () => ({ getLevelAtTopFraction: (f: number) => (f === 0.01 ? 1.5 : NaN) }) }),
+  getSceneOrNull: () => ({ getObject: () => ({
+    getLevelAtTopFraction: (f: number) => (f === 0.01 ? 1.5 : NaN),
+    getLevelForEnclosedVolume: (v: number) => (v === 1e6 ? 2.5 : NaN),
+  }) }),
 }))
 
 import { applyXrayMapDefaults, MAP_COMMANDS } from './mapCommands'
@@ -104,9 +108,18 @@ describe('volume', () => {
   })
 
   it('skips a keyword it does not do with a warning and applies the rest of the command', async () => {
-    expect((await run('volume', { volumes: '#2', encloseVolume: '1e6', color: 'tan' })).ok).toBe(true)
+    expect((await run('volume', { volumes: '#2', showOutlineBox: 'true', color: 'tan' })).ok).toBe(true)
     expect(writes()).toEqual(['set_map_contour {"rendId":50,"level":null,"extent":null,"color":"tan","alpha":null}'])
-    expect(cc.warn).toHaveBeenCalledWith(expect.stringMatching(/^volume: encloseVolume is not supported .*; skipped$/))
+    expect(cc.warn).toHaveBeenCalledWith(expect.stringMatching(/^volume: showOutlineBox is not supported .*; skipped$/))
+  })
+
+  it('sets the level that encloses a volume, and says encloseVolume counts grid points', async () => {
+    vi.mocked(cc.warn).mockClear()
+    expect((await run('volume', { volumes: '#2', encloseVolume: '1e6' })).ok).toBe(true)
+    expect((await run('volume', { volumes: '#2', fastEncloseVolume: '1e6' })).ok).toBe(true)
+    expect(writes()).toEqual(['level=2.5', 'level=2.5'])
+    expect(cc.warn).toHaveBeenCalledTimes(1)
+    expect(cc.warn).toHaveBeenCalledWith(expect.stringMatching(/^volume: encloseVolume counts grid points/))
   })
 
   it('draws an EDS map as ChimeraX does: grey, the whole map, the top 1% level, in thin mesh lines', async () => {

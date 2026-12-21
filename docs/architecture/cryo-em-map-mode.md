@@ -264,6 +264,35 @@ boundary で切り取った region を budget 由来の stride で** 表示し�
   書込でも `siglevel` の flag を使う (`map/props.ts`)。renderer の Style サブメニューには "Default" /
   "Cryo-EM" が並び、手動でも切り替えられる
 
+- **全体表示 (2026-12、ChimeraX の「Show Full Region」)**: Density map pane の **Full** ボタン (Cell の右) と op
+  `show_full_map rendId` (`services/map/volume.ts` の `showFullMapRegion`)。1 つの undo txn (`Show the whole map`) で
+  `region_mode = full` (結晶の地図でも明示的に full。ChimeraX の `region all` が地図の種類を問わないのと同じ) と
+  `bndry_molname = ''` (zone を外す。`volume unzone` と同じ) を書き、txn の外で view を地図のデータの箱全体に合わせる
+  (`DensityMap::fitView`)。Focus (`fitViewToMap`) は描いている等値面に合わせるのに対し、こちらは level を上げた
+  あとでも地図全体の大きさを確かめられるよう箱全体にする。視点は undo の履歴の外なので、Undo 1 回で box と zone が戻り、
+  視点は戻らない。full の `zoom_refine` はそのまま (引いたときは budget から stride が粗くなる。ChimeraX の
+  `voxelLimit` と同じ考え)。ボタンの表記は "Full region" だと pane の幅で折り返すので "Full"。
+- **囲む体積で level を決める (2026-12、ChimeraX の `fastEncloseVolume`)**:
+  - libcuemol2 (`DensityMap`、`.qif` で公開): `getVoxelVolume()` (単位胞の体積 ÷ 3 軸の格子間隔の数の積。不明なら 0)、
+    `getLevelForEnclosedVolume(V)` (= `getLevelAtTopFraction(V / (1 格子点の体積 × 全格子点数))`。体積が出せなければ
+    最大値)、逆の `getEnclosedVolumeAtLevel(level)`。数えるのは地図全体の格子点 (ChimeraX は表示範囲。full 表示の
+    既定では同じ)。分解能は 8 bit の histogram の 256 段 (ChimeraX は 10,000 bin) で、level は bin の下端に寄る。
+    EMD-24223 で 6.5×10⁴ Å³ を囲む level は、float の全格子点から求めた値より 1 bin 低い (0.098 と 0.101)。
+  - `MapRendererState.enclosedVolume`: 今の level が囲む体積 (EM の地図だけ。それ以外は `null`)。
+  - Density map pane (EM の地図だけ。Level の行の下):
+    - **Volume** の行: 今の level が囲む体積を kDa で出し (1.21 Å³/Da、`worker/shared/mapVolume.ts`)、書き換えると
+      その体積を囲む level を `setMapLevelByVolume` (undo txn `Set map level by volume`、`level` に書く。C++ が
+      `siglevel` に換算する) で書く。
+    - **Model** の行 (シーンに分子があるときだけ): 係数 (既定 **0.5**、`MODEL_VOLUME_FACTOR`) と **Apply**。囲む体積 =
+      係数 × シーンの分子の体積 (重原子 1 個あたり 17 Å³、水を除く。`getSceneModelVolume`、分子の追加・変更で取り直す)。
+      ChimeraX には無い補助。0.5 は、登録者の推奨 level が囲む体積がモデルの体積の 0.27 倍 (EMD-5995 / 3J7H、
+      β-galactosidase)、0.48 倍 (EMD-21375 / 6VSB、spike)、約 0.47 倍 (EMD-24223 / 7N78、膜タンパク質) だったことによる。
+      係数 1 (分子量どおり) は 3 例とも低すぎ、上位 1% (同じ 3 例で 0.18・2.4・1.9 倍) は箱に対する粒子の大きさで
+      ばらつく。17 Å³ は van der Waals 体積に近く、3 Å 前後の地図で見やすい level はその半分ほどしか囲まない。
+    - 計画では Level の単位のメニューに Volume / Mass / Model volume を足す案だったが、単位のメニューは「同じ level を
+      どの単位で書くか」なので、level を決める別の手段として行を分けた。
+  - ChX の `volume encloseVolume` / `fastEncloseVolume` もこの関数を使う ([console-chimerax-dialect](console-chimerax-dialect.md) §6)。
+
 ## 既知の非互換 (リリースノート記載事項)
 
 - 外部 CCP4/MRC を参照する旧シーンで EM と判定される map は、box 表示から全域 LoD 表示に変わる
@@ -371,7 +400,7 @@ signature 不一致で明示的に拒否する。`QdfDenMapWriter::setChunkLimit
 
 - `src/tests/modules/xtal/test_mapkind_detect.cpp` — 判定表
 - `test_maplod.cpp` — `lodStepForBudget` / `lodAlignRange`
-- `test_maprenderer_region.cpp` — map_type / region_mode の解決、PBC 適格、`getCenter()`、origin の座標変換、
+- `test_maprenderer_region.cpp` — map_type / region_mode の解決、囲む体積の level (1 格子点の体積、往復)、PBC 適格、`getCenter()`、origin の座標変換、
   `siglevel` の map kind 解決 (σ / top %) と `setLevel` の逆変換 + modified 化、`CryoEMIsoSurf` style が
   reset 先になること (gtest 環境では `%%CONFDIR%%/data/` が解決できず style file が読めないので
   `CUEMOL2_DEFAULT_STYLE_PATH` から明示的に読む)
@@ -403,4 +432,5 @@ signature 不一致で明示的に拒否する。`QdfDenMapWriter::setChunkLimit
   `emMapDefaults.test.ts`、`probeMapHeaderService.test.ts`、`applyReaderOptions.test.ts`、
   `mapReaderDefaultsToFormatOptions.test.ts`、`mapRendererStyles.test.ts` (mode style の判定 / 入替と
   `getDefaultStyleName` の map kind 分岐)、`setupRendererService.test.ts` (map kind が style 選択に渡る)、
-  `genericPropsService.test.ts` (`map_type` 書込で renderer style を同 txn 内で入替)
+  `genericPropsService.test.ts` (`map_type` 書込で renderer style を同 txn 内で入替)、
+  `showFullMapRegionService.test.ts` (全体表示が 1 つの undo txn で、視点の fit はその外)

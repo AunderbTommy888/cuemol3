@@ -1,4 +1,4 @@
-# 電顕 map を確かめる操作: 全体表示、囲む体積の level、zone、sharpen / gaussian (ChimeraX 準拠)
+# 電顕 map を確かめる操作: 全体表示の残り、zone、sharpen / gaussian (ChimeraX 準拠)
 
 電顕 (cryo-EM) の map を開いたあとに「map 全体を見る」「分子の周りだけに絞る」「シャープニング・ぼかしを
 掛けて比べる」を、GUI (Density map pane) と console から少ない手数でできるようにする計画。
@@ -12,8 +12,7 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
   (`siglevel` = 格子点の上位 N%)。
 - [map-surface-dust](../architecture/map-surface-dust.md): 小さな破片を隠す (`surface dust`)。実装済み。
 - [console-chimerax-dialect](../architecture/console-chimerax-dialect.md) §6: `volume` / `volume zone` の今の翻訳。
-- [261108-em-map-features-plan.md](261108-em-map-features-plan.md): 旧 §1 (囲む体積で level) はこの計画の
-  Phase 1 に移した。`molmap`、map 同士の演算、`fitmap` は向こうに残る。
+- [261108-em-map-features-plan.md](261108-em-map-features-plan.md): `molmap`、map 同士の演算、`fitmap`。
 
 ---
 
@@ -24,9 +23,8 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 - ヘッダから `em` と判定され、`region_mode` の auto は `full` に解決する。map 全体を描く仕組みはある。
 - level の既定は ChimeraX と同じ「格子点の上位 1%」。箱に対して粒子が小さい map では、この level が
   ミセルとマスク縁のノイズまで囲み、卵形の殻が分子を覆う。開いたときの視点 (`mapFit.ts`) もこの殻に合う。
-  ChimeraX でもファイルから開けば同じ規則なので、規則そのものは変えない。代わりに、level を
-  **囲む体積** で決める手段を足す (Phase 1)。EMDB から取る map は今も登録者の推奨 level を使う
-  (`get-pdb-emdb.md`、ChimeraX と同じ)。
+  ChimeraX でもファイルから開けば同じ規則なので、規則そのものは変えない (level を囲む体積で決める手段は足した)。
+  EMDB から取る map は今も登録者の推奨 level を使う (`get-pdb-emdb.md`、ChimeraX と同じ)。
 - 分子の周りに絞る仕組み (`bndry_molname` / `bndry_sel` / `bndry_rng`) はあり、ChX の `volume zone` が使う。
   GUI では Inspector の「Limit display by」の奥にあり、Density map pane からは触れない。
 - シャープニング・ぼかしは無い (ChX では `volume gaussian` / `volume sharpen` を断っている)。
@@ -52,51 +50,12 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 | シャープニング | `volume sharpen #1 [sDev 1.0] [bfactor B] [invert false]` | 周波数空間でガウスで割る。`invert true` でぼかす。B の符号で向きは決めない (常に正、向きは コマンドと `invert`) |
 | 演算の結果 | 新しい map を作る。元の map は隠し、新しい map を **元と同じ threshold と色** で表示。`modelId`、`inPlace false`、`step 1`、`subregion all` | |
 
-## 3. Phase 1: 全体を見る・囲む体積で level を決める
+## 3. Phase 1 の残り
 
-### 3.1 全体表示 (ChimeraX の「Show Full Region」)
+全体表示の残り ([cryo-em-map-mode](../architecture/cryo-em-map-mode.md) の GUI の節の「全体表示」に足す):
 
-- Density map pane に **Full region** ボタン (と renderer の右クリックの同名項目) を置く。押すと 1 つの undo txn で:
-  1. `region_mode` を `full` にする (xtal map でも明示的に full。ChimeraX の `region all` と同じく map の種類を問わない)
-  2. zone を外す (`bndry_molname` を空に。`volume unzone` と同じ)
-  3. view を **map のデータの箱全体** に合わせる (`DensityMap::getFitBoxJSON` → `View::fitToBox`)。
-     Focus (`mapFit.ts`) は「描かれている等値面」に合わせるので、殻が出ている map では両者は同じになるが、
-     level を上げたあとでも全体の大きさを確かめられるよう、こちらは箱全体にする
-- full の zoom 連動 (`zoom_refine`) はそのまま。全体に引いたときは budget から stride が粗くなる (ChimeraX の
-  `voxelLimit` と同じ考え)。
-- ChX: `volume #1 region all` は実装済み。`volume #1 showOutlineBox true` は Density map pane の **Cell** と同じ
-  枠を出すものとして受ける (今は断っている)。
-
-### 3.2 囲む体積 (分子量) で level を決める (旧 261108 §1)
-
-- **libcuemol2** (`DensityMap`、`DensityMap.qif` で公開):
-  - `getVoxelVolume()`: 1 格子点の体積 (Å³)。単位胞の体積 ÷ (列・行・断面の格子間隔の積)。
-  - `getLevelForEnclosedVolume(volume)`: `getLevelAtTopFraction(volume / (getVoxelVolume() × 全格子点数))`。
-    ChimeraX の `fastEncloseVolume` と同じ「格子点の数 × 1 格子点の体積」。
-  - `getEnclosedVolumeAtLevel(level)`: 上の逆。
-  - 数えるのは map 全体の格子点 (ChimeraX は表示範囲。full 表示の既定では同じ)。8 bit の histogram の分解能
-    (256 段) で決まるので、ChimeraX の 10,000 bin より粗い。差は spec に書く。
-- **ChX**: `volume #N encloseVolume V` / `fastEncloseVolume V` を受ける (`VOLUME_REFUSED` から外す)。
-  `encloseVolume` も格子点の数による近似で、等値面の体積の二分探索はしない (違いとして spec と warn に書く。
-  実データで差が問題になったら C++ の MC の結果から測る方法を足す)。複数の値は 1 つ目だけを使い warn。
-- **GUI** (Density map pane):
-  - EM map の Level の欄の補足に、その level で囲む体積を出す (例 `≈ 1.6×10⁵ Å³ (≈ 130 kDa)`;
-    1.21 Å³/Da で換算)。
-  - Level の単位の切り替え (今の mode menu) に **Volume (Å³)** と **Mass (kDa)** を足す。入れた値から
-    `getLevelForEnclosedVolume` で level を求めて `level` に書く (今と同じ経路。C++ が `siglevel` に変換する)。
-  - ChimeraX に無い補助として、シーンに分子が 1 つでもあれば mode menu に **Model volume** を出す。
-    囲む体積 = 係数 × モデルの体積 (重原子 1 個あたり 17 Å³、水を除く)。係数は入力欄で変えられ、**既定 0.5** (§7)。
-  - 既定 0.5 の根拠 (2026-12 に確かめた。囲む体積をモデルの体積の何倍にすると、登録者の推奨 level になるか):
-
-    | map | 登録者の推奨 level が囲む体積 | 上位 1% が囲む体積 |
-    |---|---|---|
-    | EMD-5995 / 3J7H (β-galactosidase、3.2 Å、可溶性) | 0.27 倍 | 0.18 倍 |
-    | EMD-21375 / 6VSB (spike、3.46 Å、可溶性) | 0.48 倍 | 2.4 倍 (周りにノイズの粒) |
-    | EMD-24223 / 7N78 (P5A-ATPase、膜タンパク質) | 約 0.47 倍 | 1.9 倍 (ミセルとマスク縁の殻) |
-
-    係数 1 (分子量どおり) は 3 例とも低すぎ、β-galactosidase では溶媒のノイズがマスクの球を埋めた。17 Å³ は
-    van der Waals 体積に近く、3 Å 前後の map で見やすい level はその半分ほどしか囲まないため。上位 1% は
-    「箱に対する粒子の大きさ」で 13 倍ばらつくが、モデルの体積を基準にすると 0.27-0.48 倍に収まる。
+- renderer の右クリックのメニューに **Full region** (pane の Full と同じ `show_full_map`)。
+- ChX: `volume #1 showOutlineBox true` を、Density map pane の **Cell** と同じ枠を出すものとして受ける (今は断っている)。
 
 ## 4. Phase 2: 分子の周りに絞る (表示の zone と color zone)
 
@@ -160,15 +119,12 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 
 ## 7. ChimeraX との違い (意図したもの)
 
-- **encloseVolume は近似**: 格子点の数で数え、8 bit histogram の分解能。等値面の体積の二分探索はしない。
-- **Model volume** (分子の原子から level を決める補助) は ChimeraX に無い。計算は `encloseVolume` と同じで、
-  体積をモデルから入れるだけ。既定の係数 0.5 は §3.2 の比較による。console の `encloseVolume` は体積をそのまま使う。
 - **`modelId`** は CueMol に model 番号が無いので無視 (warn)。`inPlace` は断る。
 - 1 renderer = 1 level (既存の制約。`surfaceLevels` の 2 つ目以降は warn)。
 
 ## 8. 進める順序
 
-1. Phase 1 (C++ の体積の関数 → ChX → pane)。
+1. Phase 1 の残り (右クリックの Full region、`showOutlineBox`)。
 2. Phase 2 (pane の Zone → color zone の上限と書き出しの不具合)。
 3. Phase 3 (派生 map の土台 → sharpen / gaussian → ChX → pane)。
 4. Phase 4 (zone の新しい map)。
@@ -179,14 +135,12 @@ architecture (`cryo-em-map-mode.md` か新しい文書) に書き起こして、
 ## 9. テスト (最小限)
 
 - C++
-  - `getLevelForEnclosedVolume` と `getEnclosedVolumeAtLevel` が往復し、1 格子点の体積が単位胞と格子間隔から出ること (合成 map 1 件)。
   - 点 1 つの map に gaussian を掛けると、広がりが指定の σ になること。sharpen と gaussian を同じ σ で続けると元に戻ること (1 件にまとめる)。
   - zone の新しい map: 範囲の外 (既定) / 中 (`invert`) が 0 になること (1 件)。
   - 派生 map の scene 保存 → 読み込みで値と演算の条件が戻ること (ラウンドトリップ 1 件)。
 - tritium
-  - ChX: `encloseVolume`、`volume sharpen` / `gaussian`、`volume zone newMap true invert true` が正しい op と引数になること
+  - ChX: `volume sharpen` / `gaussian`、`volume zone newMap true invert true` が正しい op と引数になること
     (翻訳の表のテストに行を足す)。
-  - pane の Full region が 1 つの undo txn で `region_mode`・zone・view を書くこと (1 件)。
 
 ## 10. 未決
 
