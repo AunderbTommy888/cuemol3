@@ -52,7 +52,11 @@ export function getMapRendererState(
         region_mode_resolved: string;
         dust_size: number;
         dust_metric: string;
-        getClientObj: () => { den_sigma: number; map_type_resolved?: string } | null;
+        getClientObj: () => {
+            den_sigma: number;
+            map_type_resolved?: string;
+            getEnclosedVolumeAtLevel?: (level: number) => number;
+        } | null;
     };
 
     const denSigma = safeRead(() => {
@@ -87,6 +91,13 @@ export function getMapRendererState(
         return { size, metric };
     }, null);
 
+    const enclosedVolume = safeRead<number | null>(() => {
+        const obj = r.getClientObj();
+        if (!obj || typeof obj.getEnclosedVolumeAtLevel !== 'function') return null;
+        const v = obj.getEnclosedVolumeAtLevel(r.level);
+        return Number.isFinite(v) ? v : null;
+    }, null);
+
     return {
         state: {
             alpha: safeRead(() => r.alpha, 1),
@@ -111,6 +122,7 @@ export function getMapRendererState(
             regionResolved,
             mapType,
             dust,
+            enclosedVolume,
             defaults,
         },
     };

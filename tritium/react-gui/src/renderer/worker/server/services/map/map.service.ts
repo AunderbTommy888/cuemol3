@@ -20,6 +20,7 @@ import { probeMapHeader } from './probeHeader';
 import { streamLoadDensityMap } from './streamLoad';
 import { getMtzColumnInfo } from './mtzColumns';
 import { getMapHistogram, getMapHistogramInfo } from './histogram';
+import { getSceneModelVolume, setMapLevelByVolume, showFullMapRegion } from './volume';
 export const services = {
     listMapRenderers,
     getMapRendererState,
@@ -30,6 +31,9 @@ export const services = {
     getMtzColumnInfo,
     getMapHistogram,
     getMapHistogramInfo,
+    getSceneModelVolume,
+    setMapLevelByVolume,
+    showFullMapRegion,
 };
 
 export type * from './types';

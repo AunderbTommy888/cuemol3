@@ -104,6 +104,12 @@ export interface MapRendererState {
      */
     dust: { size: number; metric: string } | null;
     /**
+     * Volume (A^3) the contour encloses at `level`, counted in grid points
+     * (`DensityMap::getEnclosedVolumeAtLevel`); null for a scalar object that
+     * cannot say (or an older addon).
+     */
+    enclosedVolume: number | null;
+    /**
      * Per-prop default flags (flag-based, from the C++ default state) for the
      * realtime-drag props. The panel freezes these at drag start so the commit /
      * abort restore can revert the default flag, not just the value.
@@ -165,6 +171,36 @@ export interface SetMapRendererPropArgs {
 }
 
 export type SetMapRendererPropResult = Result;
+
+export interface GetSceneModelVolumeArgs {
+    sceneId: number;
+}
+
+/** The scene's molecules counted together: heavy atoms (no waters) and their volume (A^3). */
+export type GetSceneModelVolumeResult = Result<{
+    atoms: number;
+    volume: number;
+    /** Names of the molecules counted. */
+    names: string[];
+}>;
+
+export interface SetMapLevelByVolumeArgs {
+    sceneId: number;
+    rendId: number;
+    /** The volume (A^3) the contour is to enclose. */
+    volume: number;
+}
+
+export type SetMapLevelByVolumeResult = Result<{ level: number }>;
+
+export interface ShowFullMapRegionArgs {
+    sceneId: number;
+    rendId: number;
+    /** The view to fit to the whole map; omitted, the view stays. */
+    viewId?: number;
+}
+
+export type ShowFullMapRegionResult = Result;
 
 export interface RedrawMapCenterArgs {
     sceneId: number;

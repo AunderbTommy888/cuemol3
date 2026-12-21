@@ -378,6 +378,12 @@
   min-width: 0;
 }
 
+/* Model row: the factor field takes the width, its Apply button hugs its label. */
+.denmap-inline-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ─── Component Catalog gallery (CatalogPane1-3 showcase) ─── */
 .catalog-note {
   margin-top: var(--form-section-gap);

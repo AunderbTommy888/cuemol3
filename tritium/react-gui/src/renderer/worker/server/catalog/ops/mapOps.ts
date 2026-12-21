@@ -7,6 +7,7 @@
 import { listMapRenderers as listMapRenderersService } from '@renderer/worker/server/services/map/renderers'
 import { getMapRendererState } from '@renderer/worker/server/services/map/state'
 import { setMapRendererProp } from '@renderer/worker/server/services/map/props'
+import { showFullMapRegion } from '@renderer/worker/server/services/map/volume'
 import { streamLoadDensityMap } from '@renderer/worker/server/services/map/streamLoad'
 import { fetchEmdbMap, resolveEmdbId } from '@renderer/worker/server/services/map/fetchEmdbMap'
 import { PDB_ID_RE, pickMapUrl } from '@renderer/worker/shared/pdbUrls'
@@ -188,4 +189,23 @@ export const setMapContour = defineOp({
   },
 })
 
-export const MAP_OPS = [fetchMap, fetchEmdb, fetchMapUrl, listMapRenderers, setMapContour]
+export const showFullMap = defineOp({
+  name: 'show_full_map',
+  description:
+    'Show the whole of a density map (ChimeraX "Show Full Region"): draw its full region, drop any ' +
+    'zone around atoms, and fit the view to the map\'s whole box.',
+  params: {
+    rendId: rendererId('Uid of the map renderer (contour or isosurf), from list_map_contours.'),
+  },
+  mutates: true,
+  expose: { tool: 'map', console: true },
+  group: 'maps',
+  run(ctx, args, oc) {
+    return normalizeServiceResult(
+      showFullMapRegion(ctx, { sceneId: oc.sceneId, rendId: args.rendId, viewId: oc.viewId }),
+      'The whole map could not be shown.',
+    )
+  },
+})
+
+export const MAP_OPS = [fetchMap, fetchEmdb, fetchMapUrl, listMapRenderers, setMapContour, showFullMap]
