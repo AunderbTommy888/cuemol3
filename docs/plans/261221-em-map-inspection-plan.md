@@ -84,8 +84,19 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
     1.21 Å³/Da で換算)。
   - Level の単位の切り替え (今の mode menu) に **Volume (Å³)** と **Mass (kDa)** を足す。入れた値から
     `getLevelForEnclosedVolume` で level を求めて `level` に書く (今と同じ経路。C++ が `siglevel` に変換する)。
-  - ChimeraX に無い補助として、シーンに分子が 1 つでもあれば mode menu に **Model volume** を出し、その分子の
-    原子から求めた質量を入れる (§7)。
+  - ChimeraX に無い補助として、シーンに分子が 1 つでもあれば mode menu に **Model volume** を出す。
+    囲む体積 = 係数 × モデルの体積 (重原子 1 個あたり 17 Å³、水を除く)。係数は入力欄で変えられ、**既定 0.5** (§7)。
+  - 既定 0.5 の根拠 (2026-12 に確かめた。囲む体積をモデルの体積の何倍にすると、登録者の推奨 level になるか):
+
+    | map | 登録者の推奨 level が囲む体積 | 上位 1% が囲む体積 |
+    |---|---|---|
+    | EMD-5995 / 3J7H (β-galactosidase、3.2 Å、可溶性) | 0.27 倍 | 0.18 倍 |
+    | EMD-21375 / 6VSB (spike、3.46 Å、可溶性) | 0.48 倍 | 2.4 倍 (周りにノイズの粒) |
+    | EMD-24223 / 7N78 (P5A-ATPase、膜タンパク質) | 約 0.47 倍 | 1.9 倍 (ミセルとマスク縁の殻) |
+
+    係数 1 (分子量どおり) は 3 例とも低すぎ、β-galactosidase では溶媒のノイズがマスクの球を埋めた。17 Å³ は
+    van der Waals 体積に近く、3 Å 前後の map で見やすい level はその半分ほどしか囲まないため。上位 1% は
+    「箱に対する粒子の大きさ」で 13 倍ばらつくが、モデルの体積を基準にすると 0.27-0.48 倍に収まる。
 
 ## 4. Phase 2: 分子の周りに絞る (表示の zone と color zone)
 
@@ -140,8 +151,8 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 
 ## 6. Phase 4: zone の新しい map (`newMap true`、`invert true`)
 
-- Phase 3 の土台で、`bndry_*` と同じ判定 (原子からの距離) で、範囲の外 (既定) か中 (`invert true`) の値を map の最小値に
-  した新しい map を作る。ChimeraX は 0 にするが、EM map の背景は 0 とは限らないので最小値にする (§7)。
+- Phase 3 の土台で、`bndry_*` と同じ判定 (原子からの距離) で、範囲の外 (既定) か中 (`invert true`) の値を **0** に
+  した新しい map を作る (ChimeraX と同じ)。
 - `minimalBounds true` なら、zone を囲む最小の箱で切り出す (それ以外は元と同じ大きさ)。
 - これで「モデルで説明できない密度」(`invert true`) を別の map として灰色で描ける。小さな破片は既存の dust で隠す。
 - ChX: `volume zone ... newMap true [invert] [minimalBounds]` を受ける (今は断っている)。
@@ -150,9 +161,8 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 ## 7. ChimeraX との違い (意図したもの)
 
 - **encloseVolume は近似**: 格子点の数で数え、8 bit histogram の分解能。等値面の体積の二分探索はしない。
-- **zone の新しい map の外側の値は 0 ではなく map の最小値**: 背景が負の map で、0 が等値面の内側に入るのを避ける。
-- **Model volume** (分子の原子から level を決める補助) は ChimeraX に無い。分子量を自分で計算して
-  `encloseVolume` に入れる手間を省くだけで、計算は `encloseVolume` と同じ。
+- **Model volume** (分子の原子から level を決める補助) は ChimeraX に無い。計算は `encloseVolume` と同じで、
+  体積をモデルから入れるだけ。既定の係数 0.5 は §3.2 の比較による。console の `encloseVolume` は体積をそのまま使う。
 - **`modelId`** は CueMol に model 番号が無いので無視 (warn)。`inPlace` は断る。
 - 1 renderer = 1 level (既存の制約。`surfaceLevels` の 2 つ目以降は warn)。
 
@@ -171,7 +181,7 @@ architecture (`cryo-em-map-mode.md` か新しい文書) に書き起こして、
 - C++
   - `getLevelForEnclosedVolume` と `getEnclosedVolumeAtLevel` が往復し、1 格子点の体積が単位胞と格子間隔から出ること (合成 map 1 件)。
   - 点 1 つの map に gaussian を掛けると、広がりが指定の σ になること。sharpen と gaussian を同じ σ で続けると元に戻ること (1 件にまとめる)。
-  - zone の新しい map: 範囲の外 (既定) / 中 (`invert`) が最小値になること (1 件)。
+  - zone の新しい map: 範囲の外 (既定) / 中 (`invert`) が 0 になること (1 件)。
   - 派生 map の scene 保存 → 読み込みで値と演算の条件が戻ること (ラウンドトリップ 1 件)。
 - tritium
   - ChX: `encloseVolume`、`volume sharpen` / `gaussian`、`volume zone newMap true invert true` が正しい op と引数になること
@@ -180,8 +190,6 @@ architecture (`cryo-em-map-mode.md` か新しい文書) に書き起こして、
 
 ## 10. 未決
 
-- Model volume の既定の係数: ChimeraX の流儀なら分子量そのもの (係数 1)。図用には 0.4 倍前後が見やすい
-  (style_template の経験)。まず 1 にして、pane の入力で変えられるようにする案。
 - sharpen の高周波の上限: ChimeraX は上限を書いていない。ノイズが目立つなら、分解能の入力で低域通過を足すか。
   実データで見てから決める。
 - 派生 map を開き直したときに、元のファイルから計算し直すか (埋め込みを持たない) どうか。まずは埋め込みにする。
