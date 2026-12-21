@@ -110,6 +110,17 @@ export interface MapRendererState {
      */
     enclosedVolume: number | null;
     /**
+     * The molecule boundary (`bndry_molname`, `bndry_sel`, `bndry_rng`):
+     * `molName` '' when the whole map is drawn. `rangeIsDefault`: the range
+     * was never set (the pane then starts at ChimeraX's 3 A, not CueMol's 5).
+     */
+    zone: { molName: string; selection: string; range: number; rangeIsDefault: boolean } | null;
+    /**
+     * Colouring by nearby atoms (`colormode` molecule with `target`, `sel`,
+     * `colormol_range`); null on a renderer that cannot (contour, gpu).
+     */
+    colorZone: { on: boolean; molName: string; range: number } | null;
+    /**
      * Per-prop default flags (flag-based, from the C++ default state) for the
      * realtime-drag props. The panel freezes these at drag start so the commit /
      * abort restore can revert the default flag, not just the value.
@@ -239,3 +250,32 @@ export type GetMapHistogramInfoResult = Result<{
     voxelCount: number | null;
     peakCount: number | null;
 }>;
+
+export interface SetMapZoneArgs {
+    sceneId: number;
+    rendId: number;
+    /** The molecule to draw the map near; null draws the whole map again. */
+    molName: string | null;
+    /** The atoms of that molecule ('' is all of them); null or omitted keeps the current ones. */
+    selection?: string | null;
+    /** Take the molecule's current selection as the atoms. */
+    fromMolSelection?: boolean;
+    /** Distance from the atoms (A); null or omitted keeps the current one. */
+    range?: number | null;
+}
+
+export type SetMapZoneResult = Result;
+
+export interface SetMapAtomColorArgs {
+    sceneId: number;
+    rendId: number;
+    /** The molecule whose atoms colour the map; null goes back to the renderer's colour. */
+    molName: string | null;
+    /** The atoms of that molecule ('' is all of them); null or omitted keeps the current ones. */
+    selection?: string | null;
+    /** Farthest an atom colours a vertex (A, 0 no limit); null or omitted keeps the current one. */
+    range?: number | null;
+}
+
+/** `copiedFrom`: the renderer whose colouring the map took, null when the molecule shows none. */
+export type SetMapAtomColorResult = Result<{ copiedFrom: string | null }>;

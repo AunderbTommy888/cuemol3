@@ -336,7 +336,8 @@ const volumeZone = chxCommand({
   mutates: true,
   summary: 'Draw only the part of maps near some atoms (atoms of one model).',
   async run(ctx, args, cc): Promise<CmdOutcome> {
-    warnIgnored(cc, 'volume zone', args, ['minimalBounds'])
+    // minimalBounds: the full region is already cut to the boundary's box
+    // (`computeFullRegion`), so it changes nothing here.
     if (args.nearAtoms === '') return { ok: false, error: 'Error: volume zone: give nearAtoms' }
     if (args.newMap === 'true') return unsupported('Error: volume zone: newMap true is not supported (CueMol does not cut out a new map)')
     if (args.invert === 'true') return unsupported('Error: volume zone: invert is not supported')
@@ -369,6 +370,42 @@ export async function zoneMaps(ctx: WorkerContext, cc: CmdContext, cmd: string, 
       }
     }
   }
+  return { ok: true }
+}
+
+/**
+ * Colour the surfaces of maps by the atoms near them (`color zone` on a
+ * map): each isosurface renderer takes the colours of one molecule's atoms
+ * within `distance` (`set_map_atom_color`), the rest of the surface keeps its own
+ * colour, or `farColor` when given. A map drawn as a mesh only is skipped
+ * with a warning (CueMol colours a mesh in one colour).
+ */
+export async function colorZoneMaps(ctx: WorkerContext, cc: CmdContext, maps: readonly NumberedObject[], nearSpec: string, distance: string, farColor: string | null): Promise<CmdOutcome> {
+  const near = targetsOf(ctx, cc.sceneId, nearSpec)
+  if (!near.ok) return near
+  if (near.targets.length === 0) return { ok: false, error: 'Error: color zone: no atoms specified' }
+  if (near.targets.length > 1) {
+    return { ok: false, error: 'Error: color zone: the atoms must be in one model (CueMol colours a map by one molecule\'s atoms)' }
+  }
+  const t = near.targets[0]
+  let coloured = 0
+  for (const m of maps) {
+    const surfaces = mapRenderers(ctx, cc.sceneId, m.uid).filter((r) => r.type === 'isosurf')
+    if (surfaces.length === 0) {
+      cc.warn(`color zone: #${m.model} is drawn as a mesh, which CueMol colours in one colour; skipped (volume #${m.model} style surface)`)
+      continue
+    }
+    for (const r of surfaces) {
+      const res = await runOp(ctx, cc, 'set_map_atom_color', { rendId: r.id, molName: t.obj.name, selection: t.sel, range: Number(distance) })
+      if (!res.ok) return res
+      if (farColor !== null) {
+        const far = await runOp(ctx, cc, 'set_map_contour', { rendId: r.id, level: null, extent: null, color: farColor, alpha: null })
+        if (!far.ok) return far
+      }
+      coloured++
+    }
+  }
+  if (coloured === 0) return { ok: false, error: 'Error: color zone: no map surface to colour' }
   return { ok: true }
 }
 

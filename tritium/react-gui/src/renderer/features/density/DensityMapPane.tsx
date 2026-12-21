@@ -53,6 +53,7 @@ import {
 import { AppIcon } from '@renderer/h3-kit/primitives'
 import { PaneSectionHeader } from '@renderer/shell/PaneSectionHeader'
 import { DragRow, type MapPropWriteOpts } from '@renderer/features/density/densityMap/DragRow'
+import { MapZoneRows } from '@renderer/features/density/densityMap/MapZoneRows'
 import { useDensityMapPanel } from './useDensityMapPanel'
 import { levelControlFor } from './levelControl'
 import { FieldGrid, FieldGridRow, FormButton, NumericField, SwitchField, decimalsOf } from '@renderer/h3-kit/form'
@@ -376,7 +377,7 @@ export const DensityMapPane: React.FC<DensityMapPaneProps> = ({ collapsed, onTog
                 onToggleCollapse={onToggleCollapse}
             />
             {!collapsed && (
-                <div className="sp-pane-fill">
+                <div className="sp-pane-scroll denmap-pane-body">
                     {/* Renderer selector + mode menu */}
                     <div className="denmap-row">
                         <HTMLSelect
@@ -426,13 +427,14 @@ export const DensityMapPane: React.FC<DensityMapPaneProps> = ({ collapsed, onTog
                     </div>
 
                     {/* Solid-color row. The swatch stays in place but goes
-                      * inactive outside solid colormode -- the renderer would
-                      * not draw the color it writes. */}
+                      * inactive in multigrad colormode -- the renderer would
+                      * not draw the color it writes. Coloured by atoms, it is
+                      * the colour of the surface beyond the atoms' distance. */}
                     <div className="denmap-row">
                         <CueColorField
                             value={state?.color ?? ''}
                             onCommit={(v) => setProp('color', v)}
-                            disabled={disabled || !isSolid}
+                            disabled={disabled || !(isSolid || state?.colormode === 'molecule')}
                         />
                     </div>
 
@@ -566,6 +568,15 @@ export const DensityMapPane: React.FC<DensityMapPaneProps> = ({ collapsed, onTog
                                 disabled={disabled || state.dust.size <= 0}
                             />
                         ) : null}
+                        {/* The map near a molecule: zone and colouring by the atoms. */}
+                        <MapZoneRows
+                            cm={cm}
+                            sceneId={activeSceneId}
+                            rendId={selectedRendId}
+                            state={state}
+                            molNames={model.names}
+                            disabled={disabled}
+                        />
                     </FieldGrid>
                 </div>
             )}

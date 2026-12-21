@@ -1,11 +1,11 @@
-# 電顕 map を確かめる操作: 全体表示の残り、zone、sharpen / gaussian (ChimeraX 準拠)
+# 電顕 map を確かめる操作: 全体表示の残り、sharpen / gaussian、zone の新しい map (ChimeraX 準拠)
 
 電顕 (cryo-EM) の map を開いたあとに「map 全体を見る」「分子の周りだけに絞る」「シャープニング・ぼかしを
 掛けて比べる」を、GUI (Density map pane) と console から少ない手数でできるようにする計画。
 **コマンド名・既定値・挙動は ChimeraX に寄せる** (ChimeraX の操作に慣れた人がそのまま使えることを優先する)。
 ChimeraX と違うところは、理由を付けて §7 に書く。
 
-**未実装 / これから実装する** (作業ブランチ `feature/em-map-inspection`)。
+**未実装 / これから実装する**。
 
 関連:
 - [cryo-em-map-mode](../architecture/cryo-em-map-mode.md): `region_mode` (auto / box / full)、LoD、EM の level
@@ -25,12 +25,8 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
   ミセルとマスク縁のノイズまで囲み、卵形の殻が分子を覆う。開いたときの視点 (`mapFit.ts`) もこの殻に合う。
   ChimeraX でもファイルから開けば同じ規則なので、規則そのものは変えない (level を囲む体積で決める手段は足した)。
   EMDB から取る map は今も登録者の推奨 level を使う (`get-pdb-emdb.md`、ChimeraX と同じ)。
-- 分子の周りに絞る仕組み (`bndry_molname` / `bndry_sel` / `bndry_rng`) はあり、ChX の `volume zone` が使う。
-  GUI では Inspector の「Limit display by」の奥にあり、Density map pane からは触れない。
+- 分子の周りに絞る (`volume zone`) のは表示だけで、範囲の外を 0 にした新しい map は作れない。
 - シャープニング・ぼかしは無い (ChX では `volume gaussian` / `volume sharpen` を断っている)。
-- 分子の色で等値面を塗る `colormode molecule` はあるが、ChX の記録では、この色付けで `ImgSceneExporter::write`
-  が例外になる (`color zone` の行)。GL の `export_image` では書き出せている (style_template の he の map.png)。
-  Phase 2 で再現を確かめる。
 
 外部の図作成スクリプト (style_template の autofigure) は、同じ目的で「モデル体積の 0.4 倍を囲む level」
 「モデルの周り 10 Å の切り出し」「モデルから 3 Å より外の密度を別の map にして灰色で描く」を自前で行っている。
@@ -56,24 +52,6 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 
 - renderer の右クリックのメニューに **Full region** (pane の Full と同じ `show_full_map`)。
 - ChX: `volume #1 showOutlineBox true` を、Density map pane の **Cell** と同じ枠を出すものとして受ける (今は断っている)。
-
-## 4. Phase 2: 分子の周りに絞る (表示の zone と color zone)
-
-- **GUI** (Density map pane): **Zone** の行を足す。
-  - スイッチ + 距離 (既定 **3.0 Å**、ChimeraX の `range` の既定)。on にすると `bndry_molname` を対象の分子に、
-    `bndry_sel` を「全体」(または今の分子の選択があればそれ) に、`bndry_rng` を距離に書く。
-  - 対象の分子はシーンの分子 object から選ぶ (1 つならそれ、複数なら選択欄)。中身は Inspector の
-    「Limit display by」と同じプロパティなので、どちらで変えても両方に出る。
-  - **Zone to selection** ボタン: 今の分子の選択を `bndry_sel` に入れる (ChimeraX の Map タブの zone アイコンの
-    「選んだ原子の周り」に当たる。アイコンの range は格子間隔の 6 倍だが、pane では入力欄の値を使う)。
-  - `minimalBounds` は full 表示では既に boundary の箱で region を切っている (`computeFullRegion`) ので、
-    GUI には出さない。ChX の `minimalBounds true` は受けて何もしない (warn しない。結果が同じため)。
-- **color zone** (ChimeraX の `color zone`):
-  - 既存の `colormode molecule` (`MapSurfRenderer::getColorMol`) に、距離の上限 `colormol_range` と、それより遠い
-    頂点の色 (`farColor` 相当。既定は renderer の単色) を足す。
-  - `ImgSceneExporter::write` の例外を再現して直す (再現しなければ console-chimerax-dialect.md の記述を直す)。
-  - GUI: Density map pane の色の行に **Color by molecule** の切り替えを置く (zone の対象と同じ分子)。
-  - ChX: `color zone <map> near <atoms> [distance 2.0] [farColor c|keep]` を受ける。`sharpEdges` は warn して無視。
 
 ## 5. Phase 3: 新しい map を作る演算の土台と、sharpen / gaussian
 
@@ -125,9 +103,8 @@ ChimeraX と違うところは、理由を付けて §7 に書く。
 ## 8. 進める順序
 
 1. Phase 1 の残り (右クリックの Full region、`showOutlineBox`)。
-2. Phase 2 (pane の Zone → color zone の上限と書き出しの不具合)。
-3. Phase 3 (派生 map の土台 → sharpen / gaussian → ChX → pane)。
-4. Phase 4 (zone の新しい map)。
+2. Phase 3 (派生 map の土台 → sharpen / gaussian → ChX → pane)。
+3. Phase 4 (zone の新しい map)。
 
 各 Phase の終わりに、テスト用のインスタンスで EMD-24223 / 7N78 を開いて画像で確かめる。済んだ Phase の仕様は
 architecture (`cryo-em-map-mode.md` か新しい文書) に書き起こして、この計画から消す。

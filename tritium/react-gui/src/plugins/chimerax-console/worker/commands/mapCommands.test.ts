@@ -12,7 +12,9 @@
  * into the level enclosing that volume; and an EDS map left in CueMol's blue
  * box instead of ChimeraX's grey mesh of the whole map at its top 1% level;
  * and `sdLevel` / `rmsLevel` written as sigmas (`siglevel`, a top fraction
- * on a cryo-EM map) instead of the map value ChimeraX works out.
+ * on a cryo-EM map) instead of the map value ChimeraX works out; and a
+ * `color zone` that colours a mesh (CueMol colours a mesh in one colour) or
+ * loses the atoms or the distance on the way to the surface.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,7 +67,7 @@ vi.mock('@renderer/worker/server/services/helpers/sceneResolver', () => ({
   }) }),
 }))
 
-import { applyXrayMapDefaults, MAP_COMMANDS } from './mapCommands'
+import { applyXrayMapDefaults, colorZoneMaps, MAP_COMMANDS } from './mapCommands'
 
 const ctx = {} as WorkerContext
 const cc = { sceneId: 1, viewId: 2, print: vi.fn(), warn: vi.fn() } as unknown as CmdContext
@@ -142,5 +144,20 @@ describe('volume zone / unzone', () => {
 
     await run('volumeUnzone', { volumes: '#2' })
     expect(writes()).toEqual(['bndry_molname=', 'region_mode=full'])
+  })
+})
+
+describe('color zone', () => {
+  it('colours a map surface by one molecule within the distance, and skips a mesh', async () => {
+    const map = { uid: 20, model: 2, name: 'map' } as never
+    expect((await colorZoneMaps(ctx, cc, [map], '#1', '2', null)).ok).toBe(false)
+    expect(state.ops).toEqual([])
+
+    state.type = 'isosurf'
+    expect((await colorZoneMaps(ctx, cc, [map], '#1', '2.5', '#808080')).ok).toBe(true)
+    expect(writes()).toEqual([
+      'set_map_atom_color {"rendId":50,"molName":"m10","selection":"resi 20","range":2.5}',
+      'set_map_contour {"rendId":50,"level":null,"extent":null,"color":"#808080","alpha":null}',
+    ])
   })
 })

@@ -26,6 +26,10 @@ import type {
   SetMapLevelByVolumeResult,
   ShowFullMapRegionArgs,
   ShowFullMapRegionResult,
+  SetMapZoneArgs,
+  SetMapZoneResult,
+  SetMapAtomColorArgs,
+  SetMapAtomColorResult,
 } from '@renderer/worker/server/services/map/map.service'
 
 export interface MapCalls {
@@ -38,6 +42,8 @@ export interface MapCalls {
   getSceneModelVolume:        { args: GetSceneModelVolumeArgs; result: GetSceneModelVolumeResult }
   setMapLevelByVolume:        { args: SetMapLevelByVolumeArgs; result: SetMapLevelByVolumeResult }
   showFullMapRegion:          { args: ShowFullMapRegionArgs; result: ShowFullMapRegionResult }
+  setMapZone:                 { args: SetMapZoneArgs; result: SetMapZoneResult }
+  setMapAtomColor:            { args: SetMapAtomColorArgs; result: SetMapAtomColorResult }
 }
 
 export const MAP_KEYS = [
@@ -50,4 +56,6 @@ export const MAP_KEYS = [
   'getSceneModelVolume',
   'setMapLevelByVolume',
   'showFullMapRegion',
+  'setMapZone',
+  'setMapAtomColor',
 ] as const satisfies readonly (keyof MapCalls)[]

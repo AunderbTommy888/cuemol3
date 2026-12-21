@@ -21,6 +21,7 @@ import { streamLoadDensityMap } from './streamLoad';
 import { getMtzColumnInfo } from './mtzColumns';
 import { getMapHistogram, getMapHistogramInfo } from './histogram';
 import { getSceneModelVolume, setMapLevelByVolume, showFullMapRegion } from './volume';
+import { setMapAtomColor, setMapZone } from './zone';
 export const services = {
     listMapRenderers,
     getMapRendererState,
@@ -34,6 +35,8 @@ export const services = {
     getSceneModelVolume,
     setMapLevelByVolume,
     showFullMapRegion,
+    setMapZone,
+    setMapAtomColor,
 };
 
 export type * from './types';

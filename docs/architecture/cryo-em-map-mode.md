@@ -293,6 +293,37 @@ boundary で切り取った region を budget 由来の stride で** 表示し�
       どの単位で書くか」なので、level を決める別の手段として行を分けた。
   - ChX の `volume encloseVolume` / `fastEncloseVolume` もこの関数を使う ([console-chimerax-dialect](console-chimerax-dialect.md) §6)。
 
+- **分子の周り (2026-12、ChimeraX の `volume zone` と `color zone`)**: Density map pane の 3 行
+  (`features/density/densityMap/MapZoneRows.tsx`)。値は renderer から読み (`MapRendererState.zone` / `colorZone`)、
+  書くのは worker の `setMapZone` / `setMapAtomColor` (`services/map/zone.ts`、op `set_map_zone` /
+  `set_map_atom_color`、各 1 つの undo txn)。
+  - **Near**: 対象の分子 (シーンの分子が 1 つなら固定)。分子を替えると、zone と色付けの原子をその分子の全原子に戻す。
+    **Selected** は、その分子で今選んでいる原子を zone の原子 (`bndry_sel`) にする (ChimeraX の Map タブの zone
+    アイコン「選んだ原子の周り」。アイコンの range は格子間隔の 6 倍だが、pane では Zone の距離を使う)。
+  - **Zone** (スイッチ + 距離): 分子の境界 (`bndry_molname` / `bndry_sel` / `bndry_rng`)。Inspector の
+    「Limit display by」と同じプロパティで、どちらで変えても両方に出る。off は `bndry_molname` を空にする
+    (`volume unzone` と違い、表示範囲は変えない)。`bndry_rng` が一度も書かれていなければ (C++ の既定 5 Å)、on に
+    したとき ChimeraX の `range` の既定 3 Å を書く。off の間は、on にしたとき書く距離を表示する。
+    `minimalBounds` は出さない (full の表示範囲は既に境界の箱で切っている、`computeFullRegion`)。
+  - **Atom color** (スイッチ + 距離、isosurf だけ): `colormode molecule` で、頂点を近くの原子の色で塗る。
+    `MapSurfRenderer` の `colormol_range` (Å、既定 0 = 上限なし) より遠い頂点は renderer の単色 (ChimeraX の
+    `farColor`。pane の色の欄は、このモードでも有効にしてある)。on にすると、分子が今描かれている色を写す:
+    表示中の renderer のうち paint の表を持つもの (cartoon など) の表を 1 行ずつ (選択式は作り直す)、無ければ表示中の
+    最初の renderer の色付けを同じ class と書けるプロパティで、地図の renderer の `coloring` に新しく作って入れる
+    (共有しないので、後で片方を変えても他方は変わらない)。写すのは 1 度だけで、分子の色を変えたら on にし直す。
+    `colormol_range` が 0 なら、on にしたとき ChimeraX の `color zone` の既定 2 Å を書く。
+  - 遠い頂点・原子の無い頂点の色: GPU の経路 (`resolveVertexColors`) も、ファイルへの書き出しの display list の経路
+    (`replayMeshCache` / `setVertexColor`) も renderer の単色にする。display list の経路は以前、直前の頂点の色を
+    引き継いでいたので、範囲を付けると遠い頂点が近くの原子の色になった。
+  - 範囲の判定は、`AtomPosMap2` が返す最も近い原子の中心との距離 (`MapSurfRenderer::limitColorAid`)。GPU の頂点の
+    原子 (`resolveAidCache`)、slab の蓋の格子 (`capGridColors`)、display list (`getColorMol`) の 3 か所で同じ判定。
+    `colormol_range` を変えると原子の対応だけを解き直す (面は作り直さない)。
+  - 以前の記録にあった「`colormode molecule` で `ImgSceneExporter::write` が例外になる」は、EMD-24223 / 7N78 で
+    再現しなかった (GL の書き出しを繰り返して確かめた)。
+- **Density map pane のスクロール (2026-12)**: 行が増えて pane の高さを超えるので、本体を `sp-pane-scroll` +
+  `denmap-pane-body` (View pane の `view-pane-body` と同じ規則) にした。縦のスクロールバーの分だけ幅が狭くなるので、
+  Level の行 (`LevelHistogramField` の `.mg-level-head`) の値の欄は、ボタンの下に潜らず縮む。
+
 ## 既知の非互換 (リリースノート記載事項)
 
 - 外部 CCP4/MRC を参照する旧シーンで EM と判定される map は、box 表示から全域 LoD 表示に変わる
@@ -424,6 +455,8 @@ signature 不一致で明示的に拒否する。`QdfDenMapWriter::setChunkLimit
 - `test_mapmesh_viewregion.cpp` — contour で同じ view 連動 refine (`generate()` の range が view box で
   切り取られ stride 1 になる、ヒステリシス、box モードは無視)、3 renderer が `lod` / `lod_budget` /
   `zoom_refine` を持ち contour の既定 budget が 2 であること
+- `test_mapsurf_atom_color.cpp` — 分子の色付け: 頂点が最も近い原子の色 (display list と GPU)、`colormol_range` より
+  遠い頂点は単色 (display list の経路)
 - `test_mapsurf_pin.cpp` — P5 (PBC)、P7 (非零 start)、P8 (奇数サイズ stride 2)、P9 (full == P1)、
   P10 (full step 2 == P2)、P11 (view box で切り取った full region、cap 有り)。step 1 の pin (P1/P3/P4/P5/P7) は無変更。
   P9–P11 は結晶 map に `region_mode=full` を明示して full 経路に入れる (EM 判定経由だと level が top % に
@@ -433,4 +466,5 @@ signature 不一致で明示的に拒否する。`QdfDenMapWriter::setChunkLimit
   `mapReaderDefaultsToFormatOptions.test.ts`、`mapRendererStyles.test.ts` (mode style の判定 / 入替と
   `getDefaultStyleName` の map kind 分岐)、`setupRendererService.test.ts` (map kind が style 選択に渡る)、
   `genericPropsService.test.ts` (`map_type` 書込で renderer style を同 txn 内で入替)、
-  `showFullMapRegionService.test.ts` (全体表示が 1 つの undo txn で、視点の fit はその外)
+  `showFullMapRegionService.test.ts` (全体表示が 1 つの undo txn で、視点の fit はその外)。ChX の `color zone` は
+  `chimerax-console/.../mapCommands.test.ts`
